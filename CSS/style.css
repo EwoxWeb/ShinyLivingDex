@@ -26,6 +26,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -207,7 +211,7 @@ label span {
   top: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) 180px auto auto auto;
+  grid-template-columns: minmax(220px, 1fr) 180px auto auto auto auto;
   gap: 10px;
   align-items: end;
   margin: 0 -8px;
@@ -221,6 +225,31 @@ label span {
   display: inline-flex;
   gap: 8px;
   align-items: end;
+}
+
+.account-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--muted);
+  font-size: .84rem;
+}
+
+.connection-status {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.connection-status:empty {
+  display: none;
+}
+
+.error-message {
+  margin-top: 14px;
+  color: var(--danger);
 }
 
 label {
@@ -552,6 +581,17 @@ dialog::backdrop {
     linear-gradient(180deg, #182844, #122039);
 }
 
+#auth-form {
+  padding: 22px;
+  background:
+    radial-gradient(circle at 15% 12%, rgba(96, 180, 255, .1), transparent 18rem),
+    linear-gradient(180deg, #182844, #122039);
+}
+
+#auth-form > label {
+  margin-top: 14px;
+}
+
 .dialog-head,
 menu {
   display: flex;
@@ -675,6 +715,10 @@ menu {
   .toolbar-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .account-actions {
+    justify-content: flex-start;
   }
 
   .dex-grid {

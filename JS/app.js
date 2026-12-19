@@ -23,7 +23,10 @@
 
   const state = {
     pokemon: [],
-    entries: loadEntries(),
+    entries: {},
+    client: null,
+    session: null,
+    storageReady: false,
     activePage: location.hash.replace("#", "") || "all",
     activeFormCategory: "alola",
     huntPickId: null,
@@ -44,7 +47,18 @@
     search: document.querySelector("#search-input"),
     status: document.querySelector("#status-filter"),
     exportButton: document.querySelector("#export-button"),
+    importControl: document.querySelector("#import-control"),
     importInput: document.querySelector("#import-input"),
+    connectionStatus: document.querySelector("#connection-status"),
+    accountStatus: document.querySelector("#account-status"),
+    loginButton: document.querySelector("#login-button"),
+    logoutButton: document.querySelector("#logout-button"),
+    authDialog: document.querySelector("#auth-dialog"),
+    authForm: document.querySelector("#auth-form"),
+    authEmail: document.querySelector("#login-email"),
+    authPassword: document.querySelector("#login-password"),
+    authError: document.querySelector("#auth-error"),
+    loginSubmit: document.querySelector("#login-submit"),
     huntButton: document.querySelector("#hunt-button"),
     dialog: document.querySelector("#entry-dialog"),
     form: document.querySelector("#entry-form"),
@@ -60,6 +74,8 @@
     date: document.querySelector("#date-input"),
     origin: document.querySelector("#origin-input"),
     deleteEntry: document.querySelector("#delete-entry"),
+    saveEntry: document.querySelector("#save-entry"),
+    entryMode: document.querySelector("#entry-mode"),
     statsButton: document.querySelector("#stats-button")
   };
 
@@ -96,7 +112,9 @@
     renderTabs();
     renderFormTabs();
     state.pokemon = await loadPokemon();
+    await connectToSupabase();
     render();
+    await offerLocalMigration();
   }
 
   function bindEvents() {
@@ -111,6 +129,14 @@
     el.form.addEventListener("submit", saveCurrentEntry);
     el.deleteEntry.addEventListener("click", deleteCurrentEntry);
     el.exportButton.addEventListener("click", exportData);
+    el.loginButton.addEventListener("click", () => {
+      el.authError.hidden = true;
+      el.authDialog.showModal();
+    });
+    el.logoutButton.addEventListener("click", signOut);
+    el.authForm.addEventListener("submit", signIn);
+    document.querySelector("#cancel-auth").addEventListener("click", () => el.authDialog.close());
+    document.querySelector("#close-auth").addEventListener("click", () => el.authDialog.close());
     el.huntButton.addEventListener("click", () => {
       location.hash = "hunt";
     });
@@ -172,6 +198,126 @@
       state.activePage = location.hash.replace("#", "") || "all";
       render();
     });
+  }
+
+  async function connectToSupabase() {
+    const config = window.SUPABASE_CONFIG;
+    if (!window.supabase?.createClient) {
+      setConnectionStatus("La bibliothèque Supabase n'a pas pu être chargée.", true);
+      updateAccountUI();
+      return;
+    }
+    if (!config?.url || !config?.anonKey
+      || config.url.includes("YOUR_PROJECT_ID") || config.anonKey.includes("YOUR_SUPABASE")) {
+      setConnectionStatus("Configure l'URL et la clé publique Supabase dans JS/supabase-config.js.");
+      updateAccountUI();
+      return;
+    }
+
+    try {
+      state.client = window.supabase.createClient(config.url, config.anonKey);
+      const { data, error } = await state.client.auth.getSession();
+      if (error) throw error;
+      state.session = data.session;
+      await loadRemoteEntries();
+      state.storageReady = true;
+      state.client.auth.onAuthStateChange((_event, session) => {
+        state.session = session;
+        updateAccountUI();
+      });
+      setConnectionStatus(state.session
+        ? "Dex synchronisé avec Supabase."
+        : "Consultation publique : connecte-toi pour modifier les captures.");
+      updateAccountUI();
+    } catch (error) {
+      state.storageReady = false;
+      setConnectionStatus(`Connexion Supabase impossible : ${error.message}`, true);
+      updateAccountUI();
+    }
+  }
+
+  async function loadRemoteEntries() {
+    const entries = {};
+    const pageSize = 1000;
+    for (let start = 0; ; start += pageSize) {
+      const { data, error } = await state.client
+        .from("shiny_entries")
+        .select("pokemon_id,caught,game,method,encounters,ball,gender,date,origin")
+        .range(start, start + pageSize - 1);
+      if (error) throw error;
+      for (const row of data) {
+        entries[row.pokemon_id] = {
+          caught: row.caught,
+          game: row.game || "",
+          method: row.method || "",
+          encounters: row.encounters ?? "",
+          ball: row.ball || "",
+          gender: row.gender || "",
+          date: row.date || "",
+          origin: row.origin || ""
+        };
+      }
+      if (data.length < pageSize) break;
+    }
+    state.entries = entries;
+  }
+
+  function updateAccountUI() {
+    const canEdit = state.storageReady && Boolean(state.session);
+    el.accountStatus.textContent = canEdit
+      ? `Connecté : ${state.session.user.email}`
+      : "Consultation publique";
+    el.loginButton.hidden = Boolean(state.session);
+    el.logoutButton.hidden = !state.session;
+    el.importControl.hidden = !canEdit;
+  }
+
+  function setConnectionStatus(message, isError = false) {
+    el.connectionStatus.textContent = message;
+    el.connectionStatus.classList.toggle("error-message", isError);
+  }
+
+  async function signIn(event) {
+    event.preventDefault();
+    if (!state.client) {
+      el.authError.textContent = "Supabase n'est pas configuré.";
+      el.authError.hidden = false;
+      return;
+    }
+    el.loginSubmit.disabled = true;
+    el.authError.hidden = true;
+    try {
+      const { data, error } = await state.client.auth.signInWithPassword({
+        email: el.authEmail.value.trim(),
+        password: el.authPassword.value
+      });
+      if (error) throw error;
+      state.session = data.session;
+      updateAccountUI();
+      el.authDialog.close();
+      el.authForm.reset();
+      setConnectionStatus("Connexion réussie. Tes modifications seront synchronisées.");
+      await offerLocalMigration();
+      render();
+    } catch (error) {
+      el.authError.textContent = `Connexion refusée : ${error.message}`;
+      el.authError.hidden = false;
+    } finally {
+      el.loginSubmit.disabled = false;
+    }
+  }
+
+  async function signOut() {
+    try {
+      const { error } = await state.client.auth.signOut();
+      if (error) throw error;
+      state.session = null;
+      updateAccountUI();
+      setConnectionStatus("Session fermee. Le dex reste consultable publiquement.");
+      render();
+    } catch (error) {
+      setConnectionStatus(`Déconnexion impossible : ${error.message}`, true);
+    }
   }
 
   async function loadPokemon() {
@@ -379,7 +525,7 @@
     const entry = state.entries[pokemon.id] || {};
     const originLabel = formatOriginLabel(entry.origin);
     const dateLabel = entry.date ? new Date(entry.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
-    const meta = [entry.game, entry.method, entry.encounters ? `${entry.encounters} rencontres` : "", originLabel, dateLabel].filter(Boolean).join(" - ");
+    const meta = [entry.game, entry.method, entry.encounters !== "" && entry.encounters !== null && entry.encounters !== undefined ? `${entry.encounters} rencontres` : "", originLabel, dateLabel].filter(Boolean).join(" - ");
     return `
       <button class="pokemon-card ${entry.caught ? "owned" : ""}" type="button" data-id="${escapeHtml(pokemon.id)}">
         <span class="dex-number">#${String(pokemon.dex).padStart(3, "0")}</span>
@@ -1314,7 +1460,7 @@
     el.caught.checked = Boolean(entry.caught);
     el.game.value = entry.game || "";
     el.method.value = entry.method || "";
-    el.encounters.value = entry.encounters || "";
+    el.encounters.value = entry.encounters ?? "";
     el.ball.value = entry.ball || "";
     el.gender.value = entry.gender || "";
     el.date.value = entry.date || "";
@@ -1322,6 +1468,15 @@
     const chain = await fetchEvolutionChain(pokemon);
     buildOriginSelect(chain, pokemon.name, entry.origin || "");
 
+    const canEdit = state.storageReady && Boolean(state.session);
+    el.entryMode.textContent = canEdit
+      ? "Modifications synchronisées avec Supabase."
+      : "Consultation seule. Connecte-toi pour modifier cette capture.";
+    el.form.querySelectorAll("input, select").forEach((input) => {
+      input.disabled = !canEdit;
+    });
+    el.saveEntry.hidden = !canEdit;
+    el.deleteEntry.hidden = !canEdit;
     el.dialog.showModal();
   }
 
@@ -1397,30 +1552,57 @@
     el.origin.disabled = false;
   }
 
-  function saveCurrentEntry(event) {
-    if (!state.current || event.submitter?.value === "cancel") return;
+  async function saveCurrentEntry(event) {
+    if (event.submitter?.value === "cancel") return;
+    event.preventDefault();
+    if (!state.current || !state.storageReady || !state.session) {
+      setConnectionStatus("Connecte-toi pour modifier les captures.", true);
+      return;
+    }
+
     const id = state.current.id;
-    state.entries[id] = {
+    const entry = {
       caught: el.caught.checked,
       game: el.game.value.trim(),
       method: el.method.value.trim(),
-      encounters: el.encounters.value,
+      encounters: el.encounters.value === "" ? "" : Number(el.encounters.value),
       ball: el.ball.value,
       gender: el.gender.value,
       date: el.date.value,
       origin: el.origin.value
     };
-    if (!state.entries[id].caught && !hasDetails(state.entries[id])) delete state.entries[id];
-    saveEntries();
-    render();
+    const shouldDelete = !entry.caught && !hasDetails(entry);
+    try {
+      if (shouldDelete) {
+        await deleteRemoteEntry(id);
+        delete state.entries[id];
+      } else {
+        await saveRemoteEntries([toDatabaseRow(id, entry)]);
+        state.entries[id] = entry;
+      }
+      el.dialog.close();
+      setConnectionStatus("Capture enregistrée.");
+      render();
+    } catch (error) {
+      setConnectionStatus(`Enregistrement impossible : ${error.message}`, true);
+    }
   }
 
-  function deleteCurrentEntry() {
+  async function deleteCurrentEntry() {
     if (!state.current) return;
-    delete state.entries[state.current.id];
-    saveEntries();
-    el.dialog.close();
-    render();
+    if (!state.storageReady || !state.session) {
+      setConnectionStatus("Connecte-toi pour supprimer cette capture.", true);
+      return;
+    }
+    try {
+      await deleteRemoteEntry(state.current.id);
+      delete state.entries[state.current.id];
+      el.dialog.close();
+      setConnectionStatus("Capture retirée.");
+      render();
+    } catch (error) {
+      setConnectionStatus(`Suppression impossible : ${error.message}`, true);
+    }
   }
 
   function exportData() {
@@ -1436,36 +1618,118 @@
     const file = event.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const imported = JSON.parse(reader.result);
-        if (imported && typeof imported === "object" && !Array.isArray(imported)) {
-          state.entries = imported;
-          saveEntries();
-          render();
+        if (!imported || typeof imported !== "object" || Array.isArray(imported)) {
+          throw new Error("Le fichier doit contenir un objet JSON d'entrées.");
         }
+        if (!state.session || !state.storageReady) {
+          throw new Error("Connecte-toi pour importer des captures.");
+        }
+        const knownIds = new Set(state.pokemon.map((pokemon) => pokemon.id));
+        const rows = Object.entries(imported).map(([id, entry]) => {
+          if (!knownIds.has(id) || !entry || typeof entry !== "object" || Array.isArray(entry)) {
+            throw new Error(`Entree invalide ou Pokemon inconnu : ${id}`);
+          }
+          return toDatabaseRow(id, entry);
+        }).filter((entry) => entry.caught || hasDetails(entry));
+        if (!confirm(`Remplacer les captures en base par ${rows.length} entrée(s) du fichier ?`)) return;
+        const { error } = await state.client.rpc("replace_shiny_entries", { p_entries: rows });
+        if (error) throw error;
+        state.entries = Object.fromEntries(rows.map((row) => [row.pokemon_id, fromDatabaseRow(row)]));
+        setConnectionStatus(`${rows.length} entrée(s) importée(s) dans Supabase.`);
+        render();
       } catch (error) {
-        alert("Le fichier importe n'est pas un JSON valide.");
+        setConnectionStatus(`Import impossible : ${error.message}`, true);
+      } finally {
+        event.target.value = "";
       }
     };
+    reader.onerror = () => {
+      setConnectionStatus(`Lecture du fichier impossible : ${reader.error?.message || "erreur inconnue"}.`, true);
+      event.target.value = "";
+    };
     reader.readAsText(file);
-    event.target.value = "";
   }
 
-  function loadEntries() {
+  function loadLocalEntries() {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+      const entries = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return entries && typeof entries === "object" && !Array.isArray(entries) ? entries : {};
     } catch (error) {
       return {};
     }
   }
 
-  function saveEntries() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.entries));
+  async function offerLocalMigration() {
+    if (!state.session || !state.storageReady || Object.keys(state.entries).length) return;
+    try {
+      const localEntries = loadLocalEntries();
+      const knownIds = new Set(state.pokemon.map((pokemon) => pokemon.id));
+      const rows = Object.entries(localEntries)
+        .filter(([id, entry]) => knownIds.has(id) && entry && typeof entry === "object" && (entry.caught || hasDetails(entry)))
+        .map(([id, entry]) => toDatabaseRow(id, entry));
+      if (!rows.length || !confirm(`Une ancienne sauvegarde locale contient ${rows.length} entrée(s). Les importer dans Supabase ?`)) return;
+      await saveRemoteEntries(rows);
+      state.entries = Object.fromEntries(rows.map((row) => [row.pokemon_id, fromDatabaseRow(row)]));
+      setConnectionStatus(`${rows.length} ancienne(s) capture(s) importée(s) dans Supabase.`);
+      render();
+    } catch (error) {
+      setConnectionStatus(`Migration locale impossible : ${error.message}`, true);
+    }
+  }
+
+  async function saveRemoteEntries(rows) {
+    const batchSize = 250;
+    for (let start = 0; start < rows.length; start += batchSize) {
+      const { error } = await state.client.from("shiny_entries")
+        .upsert(rows.slice(start, start + batchSize), { onConflict: "pokemon_id" });
+      if (error) throw error;
+    }
+  }
+
+  async function deleteRemoteEntry(id) {
+    const { error } = await state.client.from("shiny_entries").delete().eq("pokemon_id", id);
+    if (error) throw error;
+  }
+
+  function toDatabaseRow(id, entry) {
+    const encounters = entry.encounters === "" || entry.encounters === null || entry.encounters === undefined
+      ? null
+      : Number(entry.encounters);
+    if (encounters !== null && (!Number.isInteger(encounters) || encounters < 0)) {
+      throw new Error(`Nombre de rencontres invalide pour ${id}.`);
+    }
+    return {
+      pokemon_id: id,
+      caught: Boolean(entry.caught),
+      game: entry.game || null,
+      method: entry.method || null,
+      encounters,
+      ball: entry.ball || null,
+      gender: entry.gender || null,
+      date: entry.date || null,
+      origin: entry.origin || null
+    };
+  }
+
+  function fromDatabaseRow(row) {
+    return {
+      caught: row.caught,
+      game: row.game || "",
+      method: row.method || "",
+      encounters: row.encounters ?? "",
+      ball: row.ball || "",
+      gender: row.gender || "",
+      date: row.date || "",
+      origin: row.origin || ""
+    };
   }
 
   function hasDetails(entry) {
-    return Boolean(entry.game || entry.method || entry.encounters || entry.ball || entry.gender || entry.date || entry.origin);
+    return Boolean(entry.game || entry.method || (entry.encounters !== "" && entry.encounters !== null && entry.encounters !== undefined)
+      || entry.ball || entry.gender || entry.date || entry.origin);
   }
 
   function fillSelect(select, values, emptyLabel) {

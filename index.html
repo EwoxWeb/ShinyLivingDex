@@ -40,7 +40,7 @@
         </select>
       </label>
       <button id="export-button" type="button">Exporter</button>
-      <label class="import-button">
+      <label id="import-control" class="import-button" hidden>
         Importer
         <input id="import-input" type="file" accept="application/json">
       </label>
@@ -48,8 +48,16 @@
         <button id="hunt-button" type="button">Hunt</button>
         <button id="stats-button" type="button">Stats</button>
       </div>
+      <div class="account-actions">
+        <span id="account-status">Consultation publique</span>
+        <button id="login-button" type="button">Connexion</button>
+        <button id="logout-button" type="button" hidden>Déconnexion</button>
+      </div>
     </section>
 
+    <p id="connection-status" class="connection-status" role="status" aria-live="polite">
+      Connexion à la base de données...
+    </p>
     <nav id="generation-tabs" class="tabs" aria-label="Pages du living dex"></nav>
     <nav id="form-tabs" class="tabs form-tabs" aria-label="Categories de formes"></nav>
 
@@ -76,6 +84,7 @@
         <button class="icon-button" value="cancel" aria-label="Fermer" type="submit">x</button>
       </div>
 
+      <p id="entry-mode" class="connection-status"></p>
       <div class="dialog-preview">
         <img id="dialog-image" alt="">
         <label class="caught-toggle">
@@ -135,8 +144,36 @@
     </form>
   </dialog>
 
+  <dialog id="auth-dialog">
+    <form id="auth-form">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">Espace éditeur</p>
+          <h2>Connexion</h2>
+        </div>
+        <button id="close-auth" class="icon-button" type="button" aria-label="Fermer">x</button>
+      </div>
+      <p class="connection-status">Les comptes sont créés par l'administrateur. Il n'y a pas d'inscription publique.</p>
+      <label>
+        <span>Adresse e-mail</span>
+        <input id="login-email" type="email" autocomplete="username" required>
+      </label>
+      <label>
+        <span>Mot de passe</span>
+        <input id="login-password" type="password" autocomplete="current-password" required>
+      </label>
+      <p id="auth-error" class="connection-status error-message" role="alert" hidden></p>
+      <menu>
+        <button id="cancel-auth" type="button">Annuler</button>
+        <button id="login-submit" class="primary" type="submit">Se connecter</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="JS/local-sprites.js"></script>
   <script src="JS/pokemon-data.js"></script>
+  <script src="JS/supabase-config.js"></script>
   <script src="JS/app.js"></script>
 </body>
 
