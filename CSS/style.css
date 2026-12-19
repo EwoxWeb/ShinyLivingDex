@@ -581,15 +581,33 @@ dialog::backdrop {
     linear-gradient(180deg, #182844, #122039);
 }
 
-#auth-form {
+#auth-form,
+#mfa-form {
   padding: 22px;
   background:
     radial-gradient(circle at 15% 12%, rgba(96, 180, 255, .1), transparent 18rem),
     linear-gradient(180deg, #182844, #122039);
 }
 
-#auth-form > label {
+#auth-form > label,
+#mfa-form > label {
   margin-top: 14px;
+}
+
+.mfa-qr {
+  display: block;
+  width: min(220px, 100%);
+  margin: 18px auto;
+  padding: 10px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+#mfa-secret {
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+  color: var(--text);
 }
 
 .dialog-head,

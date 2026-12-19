@@ -168,6 +168,29 @@
         <button id="login-submit" class="primary" type="submit">Se connecter</button>
       </menu>
     </form>
+    <form id="mfa-form" hidden>
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">Sécurité du compte</p>
+          <h2 id="mfa-title">Double authentification</h2>
+        </div>
+      </div>
+      <p id="mfa-instructions" class="connection-status"></p>
+      <img id="mfa-qr" class="mfa-qr" alt="QR code à scanner avec Google Authenticator" hidden>
+      <p id="mfa-secret-label" class="connection-status" hidden>
+        Saisie manuelle de la clé : <code id="mfa-secret"></code>
+      </p>
+      <label>
+        <span>Code à 6 chiffres</span>
+        <input id="mfa-code" type="text" inputmode="numeric" autocomplete="one-time-code"
+          pattern="[0-9]{6}" maxlength="6" required>
+      </label>
+      <p id="mfa-error" class="connection-status error-message" role="alert" hidden></p>
+      <menu>
+        <button id="mfa-signout" type="button">Annuler et se déconnecter</button>
+        <button id="mfa-submit" class="primary" type="submit">Vérifier le code</button>
+      </menu>
+    </form>
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

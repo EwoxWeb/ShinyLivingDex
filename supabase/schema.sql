@@ -27,20 +27,32 @@ drop policy if exists "Authenticated editors can add shiny entries" on public.sh
 create policy "Authenticated editors can add shiny entries"
   on public.shiny_entries for insert
   to authenticated
-  with check (auth.uid() is not null);
+  with check (
+    auth.uid() is not null
+    and (select auth.jwt()) ->> 'aal' = 'aal2'
+  );
 
 drop policy if exists "Authenticated editors can update shiny entries" on public.shiny_entries;
 create policy "Authenticated editors can update shiny entries"
   on public.shiny_entries for update
   to authenticated
-  using (auth.uid() is not null)
-  with check (auth.uid() is not null);
+  using (
+    auth.uid() is not null
+    and (select auth.jwt()) ->> 'aal' = 'aal2'
+  )
+  with check (
+    auth.uid() is not null
+    and (select auth.jwt()) ->> 'aal' = 'aal2'
+  );
 
 drop policy if exists "Authenticated editors can delete shiny entries" on public.shiny_entries;
 create policy "Authenticated editors can delete shiny entries"
   on public.shiny_entries for delete
   to authenticated
-  using (auth.uid() is not null);
+  using (
+    auth.uid() is not null
+    and (select auth.jwt()) ->> 'aal' = 'aal2'
+  );
 
 create or replace function public.replace_shiny_entries(p_entries jsonb)
 returns void
@@ -49,8 +61,8 @@ security invoker
 set search_path = ''
 as $$
 begin
-  if auth.uid() is null then
-    raise exception 'Authentication required';
+  if auth.uid() is null or coalesce((select auth.jwt()) ->> 'aal', '') <> 'aal2' then
+    raise exception 'Authentication with MFA (AAL2) required';
   end if;
   if p_entries is null or jsonb_typeof(p_entries) <> 'array' then
     raise exception 'Entries must be a JSON array';

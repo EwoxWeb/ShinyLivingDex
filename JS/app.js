@@ -27,6 +27,9 @@
     client: null,
     session: null,
     storageReady: false,
+    mfaVerified: false,
+    mfaFactorId: null,
+    mfaMode: null,
     activePage: location.hash.replace("#", "") || "all",
     activeFormCategory: "alola",
     huntPickId: null,
@@ -59,6 +62,15 @@
     authPassword: document.querySelector("#login-password"),
     authError: document.querySelector("#auth-error"),
     loginSubmit: document.querySelector("#login-submit"),
+    mfaForm: document.querySelector("#mfa-form"),
+    mfaTitle: document.querySelector("#mfa-title"),
+    mfaInstructions: document.querySelector("#mfa-instructions"),
+    mfaQr: document.querySelector("#mfa-qr"),
+    mfaSecretLabel: document.querySelector("#mfa-secret-label"),
+    mfaSecret: document.querySelector("#mfa-secret"),
+    mfaCode: document.querySelector("#mfa-code"),
+    mfaError: document.querySelector("#mfa-error"),
+    mfaSubmit: document.querySelector("#mfa-submit"),
     huntButton: document.querySelector("#hunt-button"),
     dialog: document.querySelector("#entry-dialog"),
     form: document.querySelector("#entry-form"),
@@ -135,6 +147,11 @@
     });
     el.logoutButton.addEventListener("click", signOut);
     el.authForm.addEventListener("submit", signIn);
+    el.mfaForm.addEventListener("submit", verifyMfa);
+    document.querySelector("#mfa-signout").addEventListener("click", signOut);
+    el.authDialog.addEventListener("cancel", (event) => {
+      if (state.session && !state.mfaVerified) event.preventDefault();
+    });
     document.querySelector("#cancel-auth").addEventListener("click", () => el.authDialog.close());
     document.querySelector("#close-auth").addEventListener("click", () => el.authDialog.close());
     el.huntButton.addEventListener("click", () => {
@@ -223,16 +240,19 @@
       state.storageReady = true;
       state.client.auth.onAuthStateChange((_event, session) => {
         state.session = session;
+        if (!session) state.mfaVerified = false;
         updateAccountUI();
       });
+      if (state.session) await requireMfa();
       setConnectionStatus(state.session
-        ? "Dex synchronisé avec Supabase."
+        ? state.mfaVerified ? "Dex synchronisé avec Supabase." : "Validation de la double authentification requise."
         : "Consultation publique : connecte-toi pour modifier les captures.");
       updateAccountUI();
     } catch (error) {
       state.storageReady = false;
       setConnectionStatus(`Connexion Supabase impossible : ${error.message}`, true);
       updateAccountUI();
+      if (state.session && !state.mfaVerified) showMfaFailure(error);
     }
   }
 
@@ -263,10 +283,10 @@
   }
 
   function updateAccountUI() {
-    const canEdit = state.storageReady && Boolean(state.session);
+    const canEdit = state.storageReady && Boolean(state.session) && state.mfaVerified;
     el.accountStatus.textContent = canEdit
-      ? `Connecté : ${state.session.user.email}`
-      : "Consultation publique";
+      ? "Connecté"
+      : state.session ? "Validation 2FA requise" : "Consultation publique";
     el.loginButton.hidden = Boolean(state.session);
     el.logoutButton.hidden = !state.session;
     el.importControl.hidden = !canEdit;
@@ -293,17 +313,144 @@
       });
       if (error) throw error;
       state.session = data.session;
+      state.mfaVerified = false;
+      el.authForm.reset();
+      await requireMfa();
+    } catch (error) {
+      if (state.session && !state.mfaVerified) {
+        showMfaFailure(error);
+      } else {
+        el.authError.textContent = `Connexion refusée : ${error.message}`;
+        el.authError.hidden = false;
+      }
+    } finally {
+      el.loginSubmit.disabled = false;
+    }
+  }
+
+  async function requireMfa() {
+    const { data: assurance, error: assuranceError } =
+      await state.client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assuranceError) throw assuranceError;
+
+    if (assurance.currentLevel === "aal2") {
+      state.mfaVerified = true;
+      state.mfaMode = null;
+      el.authForm.hidden = false;
+      el.mfaForm.hidden = true;
+      el.mfaQr.removeAttribute("src");
+      el.mfaSecret.textContent = "";
       updateAccountUI();
       el.authDialog.close();
-      el.authForm.reset();
-      setConnectionStatus("Connexion réussie. Tes modifications seront synchronisées.");
+      setConnectionStatus("Connexion sécurisée. Tes modifications sont synchronisées.");
+      await offerLocalMigration();
+      render();
+      return;
+    }
+
+    state.mfaVerified = false;
+    const { data: factors, error: factorsError } = await state.client.auth.mfa.listFactors();
+    if (factorsError) throw factorsError;
+    const verifiedFactor = factors.totp.find((factor) => factor.status === "verified");
+    if (verifiedFactor) {
+      state.mfaFactorId = verifiedFactor.id;
+      state.mfaMode = "challenge";
+      el.mfaTitle.textContent = "Vérification en deux étapes";
+      el.mfaInstructions.textContent = "Saisis le code à 6 chiffres affiché dans Google Authenticator.";
+      el.mfaQr.hidden = true;
+      el.mfaSecretLabel.hidden = true;
+    } else {
+      for (const factor of factors.totp.filter((item) => item.status === "unverified")) {
+        const { error } = await state.client.auth.mfa.unenroll({ factorId: factor.id });
+        if (error) throw error;
+      }
+      const { data: enrollment, error: enrollmentError } = await state.client.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "Google Authenticator"
+      });
+      if (enrollmentError) throw enrollmentError;
+      state.mfaFactorId = enrollment.id;
+      state.mfaMode = "enroll";
+      el.mfaTitle.textContent = "Activer la double authentification";
+      el.mfaInstructions.textContent = "Scanne ce QR code avec Google Authenticator, puis saisis le code généré. Conserve la clé manuelle en lieu sûr.";
+      el.mfaQr.src = enrollment.totp.qr_code;
+      el.mfaQr.hidden = false;
+      el.mfaSecret.textContent = enrollment.totp.secret;
+      el.mfaSecretLabel.hidden = false;
+    }
+
+    el.authForm.hidden = true;
+    el.mfaForm.hidden = false;
+    el.mfaCode.disabled = false;
+    el.mfaSubmit.hidden = false;
+    el.mfaCode.value = "";
+    el.mfaError.hidden = true;
+    updateAccountUI();
+    if (!el.authDialog.open) el.authDialog.showModal();
+    el.mfaCode.focus();
+  }
+
+  function showMfaFailure(error) {
+    state.mfaVerified = false;
+    state.mfaMode = null;
+    el.authForm.hidden = true;
+    el.mfaForm.hidden = false;
+    el.mfaTitle.textContent = "Vérification indisponible";
+    el.mfaInstructions.textContent = "La double authentification n'a pas pu démarrer. Déconnecte-toi puis réessaie.";
+    el.mfaQr.hidden = true;
+    el.mfaSecretLabel.hidden = true;
+    el.mfaCode.disabled = true;
+    el.mfaSubmit.hidden = true;
+    el.mfaError.textContent = error.message;
+    el.mfaError.hidden = false;
+    updateAccountUI();
+    if (!el.authDialog.open) el.authDialog.showModal();
+  }
+
+  async function verifyMfa(event) {
+    event.preventDefault();
+    if (!state.mfaFactorId || !state.mfaMode) return;
+    el.mfaSubmit.disabled = true;
+    el.mfaError.hidden = true;
+    try {
+      const { data: challenge, error: challengeError } = await state.client.auth.mfa.challenge({
+        factorId: state.mfaFactorId
+      });
+      if (challengeError) throw challengeError;
+      const { data, error } = await state.client.auth.mfa.verify({
+        factorId: state.mfaFactorId,
+        challengeId: challenge.id,
+        code: el.mfaCode.value.trim()
+      });
+      if (error) throw error;
+
+      const { data: assurance, error: assuranceError } =
+        await state.client.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) throw assuranceError;
+      if (assurance.currentLevel !== "aal2") {
+        throw new Error("Supabase n'a pas confirmé le niveau AAL2.");
+      }
+      state.session = data.session || state.session;
+      state.mfaVerified = true;
+      state.mfaMode = null;
+      state.mfaFactorId = null;
+      el.mfaQr.removeAttribute("src");
+      el.mfaSecret.textContent = "";
+      el.mfaForm.reset();
+      el.mfaForm.hidden = true;
+      el.authForm.hidden = false;
+      el.mfaCode.disabled = false;
+      el.mfaSubmit.hidden = false;
+      el.authDialog.close();
+      updateAccountUI();
+      setConnectionStatus("Double authentification validée. Tes modifications sont synchronisées.");
       await offerLocalMigration();
       render();
     } catch (error) {
-      el.authError.textContent = `Connexion refusée : ${error.message}`;
-      el.authError.hidden = false;
+      el.mfaError.textContent = `Code invalide ou vérification impossible : ${error.message}`;
+      el.mfaError.hidden = false;
     } finally {
-      el.loginSubmit.disabled = false;
+      el.mfaSubmit.disabled = false;
     }
   }
 
@@ -312,6 +459,18 @@
       const { error } = await state.client.auth.signOut();
       if (error) throw error;
       state.session = null;
+      state.mfaVerified = false;
+      state.mfaFactorId = null;
+      state.mfaMode = null;
+      el.mfaQr.removeAttribute("src");
+      el.mfaSecret.textContent = "";
+      el.authForm.reset();
+      el.mfaForm.reset();
+      el.authForm.hidden = false;
+      el.mfaForm.hidden = true;
+      el.mfaCode.disabled = false;
+      el.mfaSubmit.hidden = false;
+      el.authDialog.close();
       updateAccountUI();
       setConnectionStatus("Session fermee. Le dex reste consultable publiquement.");
       render();
