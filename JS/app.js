@@ -50,6 +50,7 @@
     pageTitle: document.querySelector("#page-title"),
     pageSubtitle: document.querySelector("#page-subtitle"),
     progressBar: document.querySelector("#progress-bar"),
+    progressPercent: document.querySelector("#progress-percent"),
     ownedCount: document.querySelector("#owned-count"),
     totalCount: document.querySelector("#total-count"),
     search: document.querySelector("#search-input"),
@@ -1015,7 +1016,7 @@
     const profile = state.profiles.find((item) => item.user_id === state.viewingPlayerId);
     el.pageTitle.textContent = profile ? `${profile.nickname} — ${page.forms ? `${page.title} - ${formCategory.label}` : page.title}` : page.title;
     el.pageSubtitle.textContent = `${owned} / ${pagePokemon.length} shiny renseignes`;
-    el.progressBar.style.width = pagePokemon.length ? `${(owned / pagePokemon.length) * 100}%` : "0";
+    setProgress(pagePokemon.length ? (owned / pagePokemon.length) * 100 : 0);
     el.ownedCount.textContent = totalOwned;
     el.totalCount.textContent = `/ ${state.pokemon.length} captures`;
     el.grid.innerHTML = filtered.length ? renderGridCards(filtered, page) : `<p class="empty-state">Aucun Pokemon pour ces filtres.</p>`;
@@ -1034,7 +1035,7 @@
     el.formTabs.classList.remove("visible");
     el.pageTitle.textContent = "Living Dex communautaire";
     el.pageSubtitle.textContent = "Choisis un joueur pour consulter son Living Dex.";
-    el.progressBar.style.width = "0";
+    setProgress(0);
     el.ownedCount.textContent = state.profiles.length;
     el.totalCount.textContent = "/ joueurs";
     el.grid.innerHTML = profiles.length
@@ -1054,7 +1055,7 @@
     el.formTabs.classList.remove("visible");
     el.pageTitle.textContent = "Mon profil";
     el.pageSubtitle.textContent = "Gère tes informations de connexion et ta sécurité.";
-    el.progressBar.style.width = "0";
+    setProgress(0);
     el.ownedCount.textContent = state.pokemon.filter((pokemon) => state.entries[pokemon.id]?.caught).length;
     el.totalCount.textContent = `/ ${state.pokemon.length} captures`;
     el.accountNickname.value = profile.nickname;
@@ -1075,6 +1076,12 @@
       return [];
     }
     return state.pokemon.filter((pokemon) => pokemon.dex >= page.range[0] && pokemon.dex <= page.range[1] && !pokemon.isForm);
+  }
+
+  function setProgress(percentage) {
+    const progress = Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0;
+    el.progressBar.style.width = `${progress}%`;
+    el.progressPercent.textContent = `${Math.round(progress)}%`;
   }
 
   function getAllPokemonOrdered() {
@@ -1145,7 +1152,7 @@
     el.pageSubtitle.textContent = missing.length
       ? `${missing.length} shiny encore manquants`
       : "Tous les shiny sont deja renseignes";
-    el.progressBar.style.width = pagePokemon.length ? `${(owned / pagePokemon.length) * 100}%` : "0";
+    setProgress(pagePokemon.length ? (owned / pagePokemon.length) * 100 : 0);
     el.ownedCount.textContent = owned;
     el.totalCount.textContent = `/ ${pagePokemon.length} captures`;
 
@@ -1184,7 +1191,7 @@
 
     el.pageTitle.textContent = "Statistiques";
     el.pageSubtitle.textContent = `${caught.length} shiny captures sur ${total}`;
-    el.progressBar.style.width = total ? `${(caught.length / total) * 100}%` : "0";
+    setProgress(total ? (caught.length / total) * 100 : 0);
     el.ownedCount.textContent = caught.length;
     el.totalCount.textContent = `/ ${total} captures`;
 
@@ -1389,7 +1396,7 @@
       el.pageTitle.textContent = statsTitle;
       el.pageSubtitle.textContent = "Aucune capture";
       el.grid.innerHTML = `<p class="empty-state">Aucun shiny capture pour l'instant. Lance une chasse !</p>`;
-      el.progressBar.style.width = "0";
+      setProgress(0);
       el.ownedCount.textContent = "0";
       el.totalCount.textContent = `/ ${total} captures`;
       return;
@@ -1414,7 +1421,7 @@
     const completion = (caught.length / total) * 100;
     el.pageTitle.textContent = statsTitle;
     el.pageSubtitle.textContent = `${caught.length} shiny captures sur ${total}`;
-    el.progressBar.style.width = `${completion}%`;
+    setProgress(completion);
     el.ownedCount.textContent = caught.length;
     el.totalCount.textContent = `/ ${total} captures`;
 
@@ -1567,7 +1574,7 @@
     el.pageSubtitle.textContent =
       `${pokemon.length} shiny${pokemon.length > 1 ? "s" : ""} obtenu${pokemon.length > 1 ? "s" : ""} avec cette méthode`;
 
-    el.progressBar.style.width = "100%";
+    setProgress(100);
 
     el.grid.innerHTML = `
     <div class="timeline-results">
@@ -1950,7 +1957,7 @@
     el.pageSubtitle.textContent =
       `${pokemon.length} shiny${pokemon.length > 1 ? "s" : ""} obtenu${pokemon.length > 1 ? "s" : ""}`;
 
-    el.progressBar.style.width = "100%";
+    setProgress(100);
 
     el.grid.innerHTML = `
     <div class="timeline-results">
