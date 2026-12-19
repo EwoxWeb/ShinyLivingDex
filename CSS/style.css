@@ -582,7 +582,8 @@ dialog::backdrop {
 }
 
 #auth-form,
-#mfa-form {
+#mfa-form,
+#profile-form {
   padding: 22px;
   background:
     radial-gradient(circle at 15% 12%, rgba(96, 180, 255, .1), transparent 18rem),
@@ -590,7 +591,8 @@ dialog::backdrop {
 }
 
 #auth-form > label,
-#mfa-form > label {
+#mfa-form > label,
+#profile-form > label {
   margin-top: 14px;
 }
 
@@ -601,6 +603,72 @@ dialog::backdrop {
   padding: 10px;
   border-radius: 12px;
   background: #fff;
+}
+
+.player-card {
+  min-height: 150px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 18px;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 85% 15%, rgba(96, 180, 255, .18), transparent 9rem),
+    linear-gradient(180deg, #182844, #122039);
+  text-align: left;
+}
+
+.player-card strong {
+  color: var(--text);
+  font-family: Rajdhani, Nunito, sans-serif;
+  font-size: 1.5rem;
+}
+
+.player-card span {
+  color: var(--muted);
+}
+
+.profile-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+  padding-bottom: 56px;
+}
+
+.profile-panel[hidden] {
+  display: none;
+}
+
+.profile-settings-card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #182844, #122039);
+}
+
+.profile-settings-card h3 {
+  margin: 0 0 8px;
+  font-family: Rajdhani, Nunito, sans-serif;
+  font-size: 1.35rem;
+}
+
+.profile-settings-card p {
+  color: var(--muted);
+}
+
+.profile-settings-card form {
+  display: grid;
+  gap: 12px;
+}
+
+.profile-settings-card .connection-status {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-settings-card label {
+  display: grid;
+  gap: 6px;
 }
 
 #mfa-secret {

@@ -28,7 +28,7 @@
   <main>
     <section class="toolbar" aria-label="Filtres du dex">
       <label class="search">
-        <span>Recherche</span>
+        <span id="search-label">Recherche</span>
         <input id="search-input" type="search" placeholder="Nom, jeu, methode...">
       </label>
       <label>
@@ -72,6 +72,57 @@
     </section>
 
     <section id="dex-grid" class="dex-grid" aria-live="polite"></section>
+
+    <section id="profile-panel" class="profile-panel" hidden>
+      <article class="profile-settings-card">
+        <h3>Pseudo public</h3>
+        <p>Ce pseudo apparaît dans l’annuaire et sur ton Living Dex.</p>
+        <form id="account-nickname-form">
+          <label>
+            <span>Pseudo (2 à 32 caractères)</span>
+            <input id="account-nickname" type="text" minlength="2" maxlength="32" autocomplete="nickname" required>
+          </label>
+          <p id="account-nickname-status" class="connection-status" role="status" aria-live="polite" hidden></p>
+          <button class="primary" type="submit">Enregistrer le pseudo</button>
+        </form>
+      </article>
+
+      <article class="profile-settings-card">
+        <h3>E-mail de connexion</h3>
+        <p>Supabase peut demander de confirmer le changement par e-mail.</p>
+        <form id="account-email-form">
+          <label>
+            <span>Nouvelle adresse e-mail</span>
+            <input id="account-email" type="email" autocomplete="email" required>
+          </label>
+          <p id="account-email-status" class="connection-status" role="status" aria-live="polite" hidden></p>
+          <button class="primary" type="submit">Modifier l’e-mail</button>
+        </form>
+      </article>
+
+      <article class="profile-settings-card">
+        <h3>Mot de passe</h3>
+        <form id="account-password-form">
+          <label>
+            <span>Nouveau mot de passe</span>
+            <input id="account-password" type="password" autocomplete="new-password" required>
+          </label>
+          <label>
+            <span>Confirmer le mot de passe</span>
+            <input id="account-password-confirm" type="password" autocomplete="new-password" required>
+          </label>
+          <p id="account-password-status" class="connection-status" role="status" aria-live="polite" hidden></p>
+          <button class="primary" type="submit">Modifier le mot de passe</button>
+        </form>
+      </article>
+
+      <article class="profile-settings-card">
+        <h3>Double authentification</h3>
+        <p>Pour remplacer l’application ou le téléphone, supprime le facteur actuel. Tu seras déconnecté et un nouveau QR code apparaîtra à ta prochaine connexion.</p>
+        <p id="account-mfa-status" class="connection-status" role="status" aria-live="polite" hidden></p>
+        <button id="reset-mfa-button" class="danger" type="button">Réinitialiser la double authentification</button>
+      </article>
+    </section>
   </main>
 
   <dialog id="entry-dialog">
@@ -148,7 +199,7 @@
     <form id="auth-form">
       <div class="dialog-head">
         <div>
-          <p class="eyebrow">Espace éditeur</p>
+          <p class="eyebrow">Espace joueur</p>
           <h2>Connexion</h2>
         </div>
         <button id="close-auth" class="icon-button" type="button" aria-label="Fermer">x</button>
@@ -192,6 +243,27 @@
       <menu>
         <button id="mfa-signout" type="button">Annuler et se déconnecter</button>
         <button id="mfa-submit" class="primary" type="submit">Vérifier le code</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="profile-dialog">
+    <form id="profile-form">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">Profil public</p>
+          <h2>Choisis ton pseudo</h2>
+        </div>
+      </div>
+      <p class="connection-status">Ce pseudo sera visible dans l’annuaire et sur ton Living Dex.</p>
+      <label>
+        <span>Pseudo (2 à 32 caractères)</span>
+        <input id="profile-nickname" type="text" minlength="2" maxlength="32" autocomplete="nickname" required>
+      </label>
+      <p id="profile-error" class="connection-status error-message" role="alert" hidden></p>
+      <menu>
+        <button id="profile-logout" type="button">Déconnexion</button>
+        <button id="profile-save" class="primary" type="submit">Créer mon profil</button>
       </menu>
     </form>
   </dialog>

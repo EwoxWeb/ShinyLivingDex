@@ -24,13 +24,18 @@
   const state = {
     pokemon: [],
     entries: {},
+    profiles: [],
+    viewingPlayerId: null,
+    loadedPlayerId: null,
+    routeRequestId: 0,
+    localMigrationUserId: null,
     client: null,
     session: null,
     storageReady: false,
     mfaVerified: false,
     mfaFactorId: null,
     mfaMode: null,
-    activePage: location.hash.replace("#", "") || "all",
+    activePage: "home",
     activeFormCategory: "alola",
     huntPickId: null,
     search: "",
@@ -49,6 +54,7 @@
     totalCount: document.querySelector("#total-count"),
     search: document.querySelector("#search-input"),
     status: document.querySelector("#status-filter"),
+    searchLabel: document.querySelector("#search-label"),
     exportButton: document.querySelector("#export-button"),
     importControl: document.querySelector("#import-control"),
     importInput: document.querySelector("#import-input"),
@@ -89,10 +95,29 @@
     deleteEntry: document.querySelector("#delete-entry"),
     saveEntry: document.querySelector("#save-entry"),
     entryMode: document.querySelector("#entry-mode"),
-    statsButton: document.querySelector("#stats-button")
+    statsButton: document.querySelector("#stats-button"),
+    profileDialog: document.querySelector("#profile-dialog"),
+    profileForm: document.querySelector("#profile-form"),
+    profileNickname: document.querySelector("#profile-nickname"),
+    profileError: document.querySelector("#profile-error"),
+    profileSave: document.querySelector("#profile-save"),
+    profilePanel: document.querySelector("#profile-panel"),
+    accountNicknameForm: document.querySelector("#account-nickname-form"),
+    accountNickname: document.querySelector("#account-nickname"),
+    accountNicknameStatus: document.querySelector("#account-nickname-status"),
+    accountEmailForm: document.querySelector("#account-email-form"),
+    accountEmail: document.querySelector("#account-email"),
+    accountEmailStatus: document.querySelector("#account-email-status"),
+    accountPasswordForm: document.querySelector("#account-password-form"),
+    accountPassword: document.querySelector("#account-password"),
+    accountPasswordConfirm: document.querySelector("#account-password-confirm"),
+    accountPasswordStatus: document.querySelector("#account-password-status"),
+    resetMfaButton: document.querySelector("#reset-mfa-button"),
+    accountMfaStatus: document.querySelector("#account-mfa-status")
   };
 
   const pages = [
+    { id: "home", label: "Joueurs", title: "Joueurs", home: true },
     { id: "all", label: "Tous", title: "Tous les Pokemon", all: true },
     { id: "hunt", label: "Hunt", title: "Hunt aleatoire", hunt: true },
     { id: "gen-1", label: "Gen 1", title: "Generation 1", range: [1, 151] },
@@ -105,7 +130,8 @@
     { id: "gen-8", label: "Gen 8", title: "Generation 8", range: [810, 905] },
     { id: "gen-9", label: "Gen 9", title: "Generation 9", range: [906, 1025] },
     { id: "forms", label: "Formes", title: "Formes regionales et variantes", forms: true },
-    { id: "stats", label: "Stats", title: "Statistiques", stats: true }
+    { id: "stats", label: "Stats", title: "Statistiques", stats: true },
+    { id: "profile", label: "Profil", title: "Mon profil", profile: true }
   ];
 
   const formCategories = [
@@ -149,18 +175,34 @@
     el.logoutButton.addEventListener("click", signOut);
     el.authForm.addEventListener("submit", signIn);
     el.mfaForm.addEventListener("submit", verifyMfa);
+    el.profileForm.addEventListener("submit", saveProfile);
+    el.accountNicknameForm.addEventListener("submit", updateProfileNickname);
+    el.accountEmailForm.addEventListener("submit", updateAccountEmail);
+    el.accountPasswordForm.addEventListener("submit", updateAccountPassword);
+    el.resetMfaButton.addEventListener("click", resetMfa);
     document.querySelector("#mfa-signout").addEventListener("click", signOut);
+    document.querySelector("#profile-logout").addEventListener("click", signOut);
     el.authDialog.addEventListener("cancel", (event) => {
       if (state.session && !state.mfaVerified) event.preventDefault();
+    });
+    el.profileDialog.addEventListener("cancel", (event) => {
+      if (state.session && state.mfaVerified
+        && !state.profiles.some((profile) => profile.user_id === state.session.user.id)) {
+        event.preventDefault();
+      }
     });
     document.querySelector("#cancel-auth").addEventListener("click", () => el.authDialog.close());
     document.querySelector("#close-auth").addEventListener("click", () => el.authDialog.close());
     el.huntButton.addEventListener("click", () => {
-      location.hash = "hunt";
+      navigateToPage("hunt");
     });
     el.importInput.addEventListener("change", importData);
     el.statsButton.addEventListener("click", () => {
-      location.hash = "stats";
+      navigateToPage("stats");
+    });
+    el.grid.addEventListener("click", (event) => {
+      const card = event.target.closest("[data-player-id]");
+      if (card) navigateToPlayer(card.dataset.playerId);
     });
     el.grid.addEventListener("click", (event) => {
       const button = event.target.closest("[data-timeline-year]");
@@ -212,10 +254,7 @@
 
       openGamePage(row.dataset.openGame);
     });
-    window.addEventListener("hashchange", () => {
-      state.activePage = location.hash.replace("#", "") || "all";
-      render();
-    });
+    window.addEventListener("hashchange", handleHashChange);
   }
 
   async function connectToSupabase() {
@@ -237,14 +276,16 @@
       const { data, error } = await state.client.auth.getSession();
       if (error) throw error;
       state.session = data.session;
-      await loadRemoteEntries();
+      await loadProfiles();
       state.storageReady = true;
       state.client.auth.onAuthStateChange((_event, session) => {
         state.session = session;
         if (!session) state.mfaVerified = false;
         updateAccountUI();
+        if (!session && state.activePage === "profile") location.hash = "home";
       });
       if (state.session) await requireMfa();
+      await handleHashChange();
       setConnectionStatus(state.session
         ? state.mfaVerified ? "Dex synchronisé avec Supabase." : "Validation de la double authentification requise."
         : "Consultation publique : connecte-toi pour modifier les captures.");
@@ -257,13 +298,23 @@
     }
   }
 
-  async function loadRemoteEntries() {
+  async function loadProfiles() {
+    const { data, error } = await state.client
+      .from("player_profiles")
+      .select("user_id,nickname")
+      .order("nickname", { ascending: true });
+    if (error) throw error;
+    state.profiles = data || [];
+  }
+
+  async function loadRemoteEntries(playerId) {
     const entries = {};
     const pageSize = 1000;
     for (let start = 0; ; start += pageSize) {
       const { data, error } = await state.client
         .from("shiny_entries")
         .select("pokemon_id,caught,game,method,encounters,ball,gender,date,origin")
+        .eq("player_id", playerId)
         .range(start, start + pageSize - 1);
       if (error) throw error;
       for (const row of data) {
@@ -280,17 +331,296 @@
       }
       if (data.length < pageSize) break;
     }
-    state.entries = entries;
+    return entries;
+  }
+
+  async function handleHashChange() {
+    const hash = location.hash.replace(/^#/, "");
+    let playerId = null;
+    let pageId = "home";
+    const playerRoute = hash.match(/^player\/([0-9a-f-]+)\/([a-z0-9-]+)$/i);
+
+    if (playerRoute) {
+      const profile = state.profiles.find((item) => item.user_id === playerRoute[1]);
+      const requestedPage = pages.find((page) => page.id === playerRoute[2] && !page.home);
+      const isOwnProfilePage = playerRoute[2] !== "profile"
+        || (state.mfaVerified && profile?.user_id === state.session?.user.id);
+      if (profile && requestedPage && isOwnProfilePage) {
+        playerId = profile.user_id;
+        pageId = playerRoute[2];
+      }
+    } else if (hash === "profile") {
+      const ownProfile = state.profiles.find((item) => item.user_id === state.session?.user.id);
+      if (state.mfaVerified && ownProfile) {
+        playerId = ownProfile.user_id;
+        pageId = "profile";
+      }
+    } else if (pages.some((page) => page.id === hash && !page.home)) {
+      const ownProfile = state.profiles.find((item) => item.user_id === state.session?.user.id);
+      if (ownProfile && hash !== "profile") {
+        playerId = ownProfile.user_id;
+        pageId = hash;
+      }
+    }
+
+    state.viewingPlayerId = playerId;
+    state.activePage = pageId;
+    const requestId = ++state.routeRequestId;
+    if (!playerId) {
+      state.entries = {};
+      state.loadedPlayerId = null;
+      render();
+      return;
+    }
+    if (!state.client || !state.storageReady) {
+      render();
+      return;
+    }
+    try {
+      if (state.loadedPlayerId !== playerId) {
+        state.entries = {};
+        state.loadedPlayerId = null;
+        el.grid.innerHTML = `<p class="empty-state">Chargement du Living Dex...</p>`;
+        const entries = await loadRemoteEntries(playerId);
+        if (requestId !== state.routeRequestId) return;
+        state.entries = entries;
+        state.loadedPlayerId = playerId;
+      }
+      if (requestId === state.routeRequestId) {
+        render();
+        await offerLocalMigration();
+      }
+    } catch (error) {
+      if (requestId === state.routeRequestId) {
+        setConnectionStatus(`Chargement du Living Dex impossible : ${error.message}`, true);
+        render();
+      }
+    }
+  }
+
+  function navigateToPlayer(playerId) {
+    location.hash = `player/${playerId}/all`;
+  }
+
+  function navigateToPage(pageId) {
+    if (pageId === "home") {
+      location.hash = "home";
+      return;
+    }
+    if (pageId === "profile") {
+      if (!state.session) {
+        el.authError.hidden = true;
+        el.authDialog.showModal();
+        return;
+      }
+      if (!state.mfaVerified) return;
+      const ownProfile = state.profiles.find((profile) => profile.user_id === state.session.user.id);
+      if (!ownProfile) {
+        promptProfileSetup();
+        return;
+      }
+      location.hash = "profile";
+      return;
+    }
+    const playerId = state.viewingPlayerId || state.session?.user.id;
+    if (!playerId || !state.profiles.some((profile) => profile.user_id === playerId)) {
+      location.hash = "home";
+      return;
+    }
+    location.hash = `player/${playerId}/${pageId}`;
+  }
+
+  function promptProfileSetup() {
+    if (!state.session || !state.mfaVerified) return;
+    if (state.profiles.some((profile) => profile.user_id === state.session.user.id)) return;
+    el.profileNickname.value = "";
+    el.profileError.hidden = true;
+    if (!el.profileDialog.open) el.profileDialog.showModal();
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault();
+    if (!state.session || !state.mfaVerified) {
+      el.profileError.textContent = "Connecte-toi et valide la double authentification pour créer ton profil.";
+      el.profileError.hidden = false;
+      return;
+    }
+    const nickname = el.profileNickname.value.trim();
+    if (nickname.length < 2 || nickname.length > 32) {
+      el.profileError.textContent = "Le pseudo doit contenir entre 2 et 32 caractères.";
+      el.profileError.hidden = false;
+      return;
+    }
+    el.profileSave.disabled = true;
+    el.profileError.hidden = true;
+    try {
+      const { data, error } = await state.client.from("player_profiles")
+        .insert({ user_id: state.session.user.id, nickname })
+        .select("user_id,nickname")
+        .single();
+      if (error) throw error;
+      state.profiles = [...state.profiles, data].sort((a, b) => a.nickname.localeCompare(b.nickname));
+      el.profileDialog.close();
+      setConnectionStatus("Profil créé. Ton Living Dex est prêt.");
+      navigateToPlayer(data.user_id);
+    } catch (error) {
+      el.profileError.textContent = `Création du profil impossible : ${error.message}`;
+      el.profileError.hidden = false;
+    } finally {
+      el.profileSave.disabled = false;
+    }
+  }
+
+  async function updateProfileNickname(event) {
+    event.preventDefault();
+    const profile = state.profiles.find((item) => item.user_id === state.session?.user.id);
+    if (!canEditCurrentPlayer() || !profile) {
+      setProfileStatus(el.accountNicknameStatus, "Connecte-toi au compte du joueur et valide la double authentification.", true);
+      return;
+    }
+
+    const nickname = el.accountNickname.value.trim();
+    if (nickname.length < 2 || nickname.length > 32) {
+      setProfileStatus(el.accountNicknameStatus, "Le pseudo doit contenir entre 2 et 32 caractères.", true);
+      return;
+    }
+
+    const button = el.accountNicknameForm.querySelector("button[type='submit']");
+    button.disabled = true;
+    try {
+      const { data, error } = await state.client.from("player_profiles")
+        .update({ nickname })
+        .eq("user_id", state.session.user.id)
+        .select("user_id,nickname")
+        .single();
+      if (error) throw error;
+      state.profiles = state.profiles.map((item) => item.user_id === data.user_id ? data : item)
+        .sort((a, b) => a.nickname.localeCompare(b.nickname));
+      setProfileStatus(el.accountNicknameStatus, "Pseudo mis à jour.");
+      render();
+    } catch (error) {
+      setProfileStatus(el.accountNicknameStatus, `Modification du pseudo impossible : ${error.message}`, true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function updateAccountEmail(event) {
+    event.preventDefault();
+    if (!canEditCurrentPlayer()) {
+      setProfileStatus(el.accountEmailStatus, "Connecte-toi au compte du joueur et valide la double authentification.", true);
+      return;
+    }
+
+    const email = el.accountEmail.value.trim();
+    if (!email) {
+      setProfileStatus(el.accountEmailStatus, "Saisis une adresse e-mail valide.", true);
+      return;
+    }
+
+    const button = el.accountEmailForm.querySelector("button[type='submit']");
+    button.disabled = true;
+    el.accountEmailStatus.hidden = true;
+    try {
+      const { error } = await state.client.auth.updateUser({ email });
+      if (error) throw error;
+      setProfileStatus(el.accountEmailStatus, "Demande envoyée. Suis les e-mails de confirmation de Supabase pour valider la nouvelle adresse.");
+    } catch (error) {
+      setProfileStatus(el.accountEmailStatus, `Modification de l’e-mail impossible : ${error.message}`, true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function updateAccountPassword(event) {
+    event.preventDefault();
+    if (!canEditCurrentPlayer()) {
+      setProfileStatus(el.accountPasswordStatus, "Connecte-toi au compte du joueur et valide la double authentification.", true);
+      return;
+    }
+
+    const password = el.accountPassword.value;
+    if (!password || password !== el.accountPasswordConfirm.value) {
+      setProfileStatus(el.accountPasswordStatus, "Les deux mots de passe doivent être identiques.", true);
+      return;
+    }
+
+    const button = el.accountPasswordForm.querySelector("button[type='submit']");
+    button.disabled = true;
+    el.accountPasswordStatus.hidden = true;
+    try {
+      const { error } = await state.client.auth.updateUser({ password });
+      if (error) throw error;
+      el.accountPasswordForm.reset();
+      setProfileStatus(el.accountPasswordStatus, "Mot de passe modifié.");
+    } catch (error) {
+      setProfileStatus(el.accountPasswordStatus, `Modification du mot de passe impossible : ${error.message}`, true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function resetMfa() {
+    if (!canEditCurrentPlayer()) {
+      setProfileStatus(el.accountMfaStatus, "Connecte-toi au compte du joueur et valide la double authentification.", true);
+      return;
+    }
+    if (!confirm("Supprimer le facteur TOTP actuel et te déconnecter ? Tu devras reconfigurer la double authentification à ta prochaine connexion.")) {
+      return;
+    }
+
+    el.resetMfaButton.disabled = true;
+    el.accountMfaStatus.hidden = true;
+    try {
+      const { data, error } = await state.client.auth.mfa.listFactors();
+      if (error) throw error;
+      const factors = Array.isArray(data.all)
+        ? data.all.filter((factor) => factor.factor_type === "totp")
+        : data.totp;
+      if (!factors.length) {
+        throw new Error("Aucun facteur TOTP n’est associé à ce compte.");
+      }
+
+      for (const factor of factors) {
+        const { error: unenrollError } = await state.client.auth.mfa.unenroll({ factorId: factor.id });
+        if (unenrollError) throw unenrollError;
+      }
+
+      state.mfaVerified = false;
+      updateAccountUI();
+      await signOut("Double authentification réinitialisée. Reconnecte-toi pour scanner un nouveau QR code.");
+      if (state.session) {
+        setProfileStatus(el.accountMfaStatus, "Le facteur a été supprimé, mais la déconnexion a échoué. Déconnecte-toi avant de te reconnecter.", true);
+      }
+    } catch (error) {
+      setProfileStatus(el.accountMfaStatus, `Réinitialisation de la double authentification impossible : ${error.message}`, true);
+    } finally {
+      el.resetMfaButton.disabled = false;
+    }
+  }
+
+  function setProfileStatus(element, message, isError = false) {
+    element.textContent = message;
+    element.classList.toggle("error-message", isError);
+    element.hidden = false;
   }
 
   function updateAccountUI() {
-    const canEdit = state.storageReady && Boolean(state.session) && state.mfaVerified;
-    el.accountStatus.textContent = canEdit
+    const canEdit = canEditCurrentPlayer();
+    const isAuthenticated = state.storageReady && Boolean(state.session) && state.mfaVerified;
+    el.accountStatus.textContent = isAuthenticated
       ? "Connecté"
       : state.session ? "Validation 2FA requise" : "Consultation publique";
     el.loginButton.hidden = Boolean(state.session);
     el.logoutButton.hidden = !state.session;
-    el.importControl.hidden = !canEdit;
+    el.importControl.hidden = !canEdit || state.activePage === "home" || state.activePage === "profile";
+  }
+
+  function canEditCurrentPlayer() {
+    return state.storageReady
+      && state.mfaVerified
+      && Boolean(state.session)
+      && state.viewingPlayerId === state.session.user.id;
   }
 
   function setConnectionStatus(message, isError = false) {
@@ -317,6 +647,7 @@
       state.mfaVerified = false;
       el.authForm.reset();
       await requireMfa();
+      await handleHashChange();
     } catch (error) {
       if (state.session && !state.mfaVerified) {
         showMfaFailure(error);
@@ -344,6 +675,7 @@
       updateAccountUI();
       el.authDialog.close();
       setConnectionStatus("Connexion sécurisée. Tes modifications sont synchronisées.");
+      promptProfileSetup();
       await offerLocalMigration();
       render();
       return;
@@ -459,8 +791,9 @@
       el.authDialog.close();
       updateAccountUI();
       setConnectionStatus("Double authentification validée. Tes modifications sont synchronisées.");
+      promptProfileSetup();
       await offerLocalMigration();
-      render();
+      await handleHashChange();
     } catch (error) {
       el.mfaError.textContent = `Code invalide ou vérification impossible : ${error.message}`;
       el.mfaError.hidden = false;
@@ -469,12 +802,13 @@
     }
   }
 
-  async function signOut() {
+  async function signOut(successMessage = "Session fermee. Le dex reste consultable publiquement.") {
     try {
       const { error } = await state.client.auth.signOut();
       if (error) throw error;
       state.session = null;
       state.mfaVerified = false;
+      state.localMigrationUserId = null;
       state.mfaFactorId = null;
       state.mfaMode = null;
       el.mfaQr.removeAttribute("src");
@@ -486,8 +820,10 @@
       el.mfaCode.disabled = false;
       el.mfaSubmit.hidden = false;
       el.authDialog.close();
+      el.profileDialog.close();
       updateAccountUI();
-      setConnectionStatus("Session fermee. Le dex reste consultable publiquement.");
+      if (state.activePage === "profile") location.hash = "home";
+      setConnectionStatus(successMessage);
       render();
     } catch (error) {
       setConnectionStatus(`Déconnexion impossible : ${error.message}`, true);
@@ -598,7 +934,7 @@
     el.tabs.addEventListener("click", (event) => {
       const button = event.target.closest("[data-page]");
       if (!button) return;
-      location.hash = button.dataset.page;
+      navigateToPage(button.dataset.page);
     });
   }
 
@@ -616,22 +952,48 @@
 
   function render() {
     document.querySelector(".progress-panel").style.display = "";
+    document.querySelector(".progress-track").style.display = "";
+    if (state.activePage === "profile" && !canEditCurrentPlayer()) state.activePage = "home";
     if (!pages.some((page) => page.id === state.activePage)) state.activePage = "all";
     const page = pages.find((item) => item.id === state.activePage);
     const pagePokemon = getPagePokemon(page);
     const filtered = pagePokemon.filter(matchesFilters);
     const owned = pagePokemon.filter((pokemon) => state.entries[pokemon.id]?.caught).length;
     const totalOwned = state.pokemon.filter((pokemon) => state.entries[pokemon.id]?.caught).length;
+    const isHome = Boolean(page.home);
+    const isProfile = Boolean(page.profile);
 
     document.querySelectorAll(".tab").forEach((tab) => {
       tab.classList.toggle("active", tab.dataset.page === page.id);
     });
+    el.search.closest("label").hidden = isHome || isProfile;
+    el.searchLabel.textContent = isHome ? "Rechercher un joueur" : "Recherche";
+    el.search.placeholder = isHome ? "Pseudo..." : "Nom, jeu, méthode...";
+    el.status.closest("label").hidden = isHome || isProfile;
+    el.exportButton.hidden = isHome || isProfile;
+    el.importControl.hidden = isHome || isProfile || !state.session || !state.mfaVerified
+      || state.viewingPlayerId !== state.session?.user.id;
+    el.huntButton.hidden = isHome || isProfile;
+    el.statsButton.hidden = isHome || isProfile;
+    el.huntButton.closest(".toolbar-actions").hidden = isHome || isProfile;
     el.huntButton.classList.toggle("active", Boolean(page.hunt));
     el.statsButton.classList.toggle("active", Boolean(page.stats));
     el.formTabs.classList.toggle("visible", Boolean(page.forms));
+    el.profilePanel.hidden = !isProfile;
+    el.grid.hidden = isProfile;
     el.formTabs.querySelectorAll("[data-form-category]").forEach((tab) => {
       tab.classList.toggle("active", tab.dataset.formCategory === state.activeFormCategory);
     });
+
+    if (page.home) {
+      renderHomePage();
+      return;
+    }
+
+    if (page.profile) {
+      renderProfilePage();
+      return;
+    }
 
     if (page.hunt) {
       renderHuntPage(pagePokemon, owned);
@@ -644,7 +1006,8 @@
     }
 
     const formCategory = formCategories.find((category) => category.id === state.activeFormCategory);
-    el.pageTitle.textContent = page.forms ? `${page.title} - ${formCategory.label}` : page.title;
+    const profile = state.profiles.find((item) => item.user_id === state.viewingPlayerId);
+    el.pageTitle.textContent = profile ? `${profile.nickname} — ${page.forms ? `${page.title} - ${formCategory.label}` : page.title}` : page.title;
     el.pageSubtitle.textContent = `${owned} / ${pagePokemon.length} shiny renseignes`;
     el.progressBar.style.width = pagePokemon.length ? `${(owned / pagePokemon.length) * 100}%` : "0";
     el.ownedCount.textContent = totalOwned;
@@ -655,7 +1018,47 @@
     });
   }
 
+  function renderHomePage() {
+    const search = state.search;
+    const profiles = state.profiles.filter((profile) => profile.nickname.toLowerCase().includes(search));
+    const progressTrack = document.querySelector(".progress-track");
+    progressTrack.style.display = "none";
+    el.grid.hidden = false;
+    el.profilePanel.hidden = true;
+    el.formTabs.classList.remove("visible");
+    el.pageTitle.textContent = "Living Dex communautaire";
+    el.pageSubtitle.textContent = "Choisis un joueur pour consulter son Living Dex.";
+    el.progressBar.style.width = "0";
+    el.ownedCount.textContent = state.profiles.length;
+    el.totalCount.textContent = "/ joueurs";
+    el.grid.innerHTML = profiles.length
+      ? profiles.map((profile) => `
+        <button class="player-card" type="button" data-player-id="${escapeHtml(profile.user_id)}">
+          <span>Living Dex de</span>
+          <strong>${escapeHtml(profile.nickname)}</strong>
+          <span>Consulter le dex →</span>
+        </button>
+      `).join("")
+      : `<p class="empty-state">${search ? "Aucun joueur correspondant." : "Aucun profil pour le moment."}</p>`;
+  }
+
+  function renderProfilePage() {
+    const profile = state.profiles.find((item) => item.user_id === state.session.user.id);
+    document.querySelector(".progress-track").style.display = "none";
+    el.formTabs.classList.remove("visible");
+    el.pageTitle.textContent = "Mon profil";
+    el.pageSubtitle.textContent = "Gère tes informations de connexion et ta sécurité.";
+    el.progressBar.style.width = "0";
+    el.ownedCount.textContent = state.pokemon.filter((pokemon) => state.entries[pokemon.id]?.caught).length;
+    el.totalCount.textContent = `/ ${state.pokemon.length} captures`;
+    el.accountNickname.value = profile.nickname;
+    if (!el.accountEmail.value) el.accountEmail.value = state.session.user.email || "";
+    el.accountMfaStatus.hidden = true;
+    el.grid.hidden = true;
+  }
+
   function getPagePokemon(page) {
+    if (page.home || page.profile) return [];
     if (page.all || page.hunt) {
       return getAllPokemonOrdered();
     }
@@ -731,7 +1134,8 @@
       currentPick = chooseRandomPokemon(missing);
     state.huntPickId = currentPick ? currentPick.id : null;
 
-    el.pageTitle.textContent = "Hunt aleatoire";
+    const profile = state.profiles.find((item) => item.user_id === state.viewingPlayerId);
+    el.pageTitle.textContent = profile ? `${profile.nickname} — Hunt aleatoire` : "Hunt aleatoire";
     el.pageSubtitle.textContent = missing.length
       ? `${missing.length} shiny encore manquants`
       : "Tous les shiny sont deja renseignes";
@@ -920,6 +1324,8 @@
   }
 
   function renderStatsPageOptimized() {
+    const profile = state.profiles.find((item) => item.user_id === state.viewingPlayerId);
+    const statsTitle = profile ? `${profile.nickname} — Statistiques` : "Statistiques";
     const total = state.pokemon.length;
     const caught = [];
     const byGame = {};
@@ -974,7 +1380,7 @@
     }
 
     if (!caught.length) {
-      el.pageTitle.textContent = "Statistiques";
+      el.pageTitle.textContent = statsTitle;
       el.pageSubtitle.textContent = "Aucune capture";
       el.grid.innerHTML = `<p class="empty-state">Aucun shiny capture pour l'instant. Lance une chasse !</p>`;
       el.progressBar.style.width = "0";
@@ -1000,7 +1406,7 @@
     }
 
     const completion = (caught.length / total) * 100;
-    el.pageTitle.textContent = "Statistiques";
+    el.pageTitle.textContent = statsTitle;
     el.pageSubtitle.textContent = `${caught.length} shiny captures sur ${total}`;
     el.progressBar.style.width = `${completion}%`;
     el.ownedCount.textContent = caught.length;
@@ -1642,7 +2048,7 @@
     const chain = await fetchEvolutionChain(pokemon);
     buildOriginSelect(chain, pokemon.name, entry.origin || "");
 
-    const canEdit = state.storageReady && Boolean(state.session);
+    const canEdit = canEditCurrentPlayer();
     el.entryMode.textContent = canEdit
       ? "Modifications synchronisées avec Supabase."
       : "Consultation seule. Connecte-toi pour modifier cette capture.";
@@ -1729,8 +2135,8 @@
   async function saveCurrentEntry(event) {
     if (event.submitter?.value === "cancel") return;
     event.preventDefault();
-    if (!state.current || !state.storageReady || !state.session) {
-      setConnectionStatus("Connecte-toi pour modifier les captures.", true);
+    if (!state.current || !canEditCurrentPlayer()) {
+      setConnectionStatus("Connecte-toi avec le compte du joueur pour modifier ce dex.", true);
       return;
     }
 
@@ -1764,8 +2170,8 @@
 
   async function deleteCurrentEntry() {
     if (!state.current) return;
-    if (!state.storageReady || !state.session) {
-      setConnectionStatus("Connecte-toi pour supprimer cette capture.", true);
+    if (!canEditCurrentPlayer()) {
+      setConnectionStatus("Connecte-toi avec le compte du joueur pour supprimer cette capture.", true);
       return;
     }
     try {
@@ -1798,8 +2204,8 @@
         if (!imported || typeof imported !== "object" || Array.isArray(imported)) {
           throw new Error("Le fichier doit contenir un objet JSON d'entrées.");
         }
-        if (!state.session || !state.storageReady) {
-          throw new Error("Connecte-toi pour importer des captures.");
+        if (!canEditCurrentPlayer()) {
+          throw new Error("Connecte-toi au compte du joueur dont tu veux remplacer le Living Dex.");
         }
         const knownIds = new Set(state.pokemon.map((pokemon) => pokemon.id));
         const rows = Object.entries(imported).map(([id, entry]) => {
@@ -1837,7 +2243,11 @@
   }
 
   async function offerLocalMigration() {
-    if (!state.session || !state.storageReady || Object.keys(state.entries).length) return;
+    if (!canEditCurrentPlayer() || state.profiles.length > 1) return;
+    const userId = state.session.user.id;
+    if (state.localMigrationUserId === userId) return;
+    state.localMigrationUserId = userId;
+    if (Object.keys(state.entries).length) return;
     try {
       const localEntries = loadLocalEntries();
       const knownIds = new Set(state.pokemon.map((pokemon) => pokemon.id));
@@ -1858,13 +2268,16 @@
     const batchSize = 250;
     for (let start = 0; start < rows.length; start += batchSize) {
       const { error } = await state.client.from("shiny_entries")
-        .upsert(rows.slice(start, start + batchSize), { onConflict: "pokemon_id" });
+        .upsert(rows.slice(start, start + batchSize), { onConflict: "player_id,pokemon_id" });
       if (error) throw error;
     }
   }
 
   async function deleteRemoteEntry(id) {
-    const { error } = await state.client.from("shiny_entries").delete().eq("pokemon_id", id);
+    const { error } = await state.client.from("shiny_entries")
+      .delete()
+      .eq("player_id", state.viewingPlayerId)
+      .eq("pokemon_id", id);
     if (error) throw error;
   }
 
@@ -1876,6 +2289,7 @@
       throw new Error(`Nombre de rencontres invalide pour ${id}.`);
     }
     return {
+      player_id: state.viewingPlayerId,
       pokemon_id: id,
       caught: Boolean(entry.caught),
       game: entry.game || null,
