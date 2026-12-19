@@ -96,6 +96,7 @@
     saveEntry: document.querySelector("#save-entry"),
     entryMode: document.querySelector("#entry-mode"),
     statsButton: document.querySelector("#stats-button"),
+    profileButton: document.querySelector("#profile-button"),
     profileDialog: document.querySelector("#profile-dialog"),
     profileForm: document.querySelector("#profile-form"),
     profileNickname: document.querySelector("#profile-nickname"),
@@ -172,7 +173,7 @@
       el.authError.hidden = true;
       el.authDialog.showModal();
     });
-    el.logoutButton.addEventListener("click", signOut);
+    el.logoutButton.addEventListener("click", () => signOut());
     el.authForm.addEventListener("submit", signIn);
     el.mfaForm.addEventListener("submit", verifyMfa);
     el.profileForm.addEventListener("submit", saveProfile);
@@ -180,8 +181,8 @@
     el.accountEmailForm.addEventListener("submit", updateAccountEmail);
     el.accountPasswordForm.addEventListener("submit", updateAccountPassword);
     el.resetMfaButton.addEventListener("click", resetMfa);
-    document.querySelector("#mfa-signout").addEventListener("click", signOut);
-    document.querySelector("#profile-logout").addEventListener("click", signOut);
+    document.querySelector("#mfa-signout").addEventListener("click", () => signOut());
+    document.querySelector("#profile-logout").addEventListener("click", () => signOut());
     el.authDialog.addEventListener("cancel", (event) => {
       if (state.session && !state.mfaVerified) event.preventDefault();
     });
@@ -199,6 +200,9 @@
     el.importInput.addEventListener("change", importData);
     el.statsButton.addEventListener("click", () => {
       navigateToPage("stats");
+    });
+    el.profileButton.addEventListener("click", () => {
+      navigateToPage("profile");
     });
     el.grid.addEventListener("click", (event) => {
       const card = event.target.closest("[data-player-id]");
@@ -613,6 +617,9 @@
       : state.session ? "Validation 2FA requise" : "Consultation publique";
     el.loginButton.hidden = Boolean(state.session);
     el.logoutButton.hidden = !state.session;
+    el.profileButton.hidden = !isAuthenticated
+      || !state.profiles.some((profile) => profile.user_id === state.session?.user.id);
+    el.profileButton.classList.toggle("active", state.activePage === "profile");
     el.importControl.hidden = !canEdit || state.activePage === "home" || state.activePage === "profile";
   }
 
@@ -803,6 +810,9 @@
   }
 
   async function signOut(successMessage = "Session fermee. Le dex reste consultable publiquement.") {
+    if (typeof successMessage !== "string") {
+      successMessage = "Session fermee. Le dex reste consultable publiquement.";
+    }
     try {
       const { error } = await state.client.auth.signOut();
       if (error) throw error;
@@ -928,7 +938,7 @@
   }
 
   function renderTabs() {
-    el.tabs.innerHTML = pages.filter((page) => !page.hunt && !page.stats).map((page) => (
+    el.tabs.innerHTML = pages.filter((page) => !page.hunt && !page.stats && !page.profile).map((page) => (
       `<button class="tab" type="button" data-page="${page.id}">${page.label}</button>`
     )).join("");
     el.tabs.addEventListener("click", (event) => {
