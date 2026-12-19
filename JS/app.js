@@ -301,9 +301,7 @@
       });
       if (state.session) await requireMfa();
       await handleHashChange();
-      setConnectionStatus(state.session
-        ? state.mfaVerified ? "Dex synchronisé avec Supabase." : "Validation de la double authentification requise."
-        : "Consultation publique : connecte-toi pour modifier les captures.");
+      setConnectionStatus("");
       updateAccountUI();
     } catch (error) {
       state.storageReady = false;
@@ -644,6 +642,7 @@
   function setConnectionStatus(message, isError = false) {
     el.connectionStatus.textContent = message;
     el.connectionStatus.classList.toggle("error-message", isError);
+    el.connectionStatus.hidden = !message;
   }
 
   async function signIn(event) {
@@ -980,6 +979,13 @@
     const totalOwned = state.pokemon.filter((pokemon) => state.entries[pokemon.id]?.caught).length;
     const isHome = Boolean(page.home);
     const isProfile = Boolean(page.profile);
+    document.body.dataset.view = isHome ? "directory"
+      : isProfile ? "profile"
+        : page.hunt ? "hunt"
+          : page.stats ? "stats"
+            : "dex";
+    document.body.classList.toggle("directory-view", isHome);
+    document.body.classList.toggle("profile-view", isProfile);
 
     document.querySelectorAll(".tab").forEach((tab) => {
       tab.classList.toggle("active", tab.dataset.page === page.id);
@@ -1092,7 +1098,7 @@
   function setProgress(percentage) {
     const progress = Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0;
     el.progressBar.style.width = `${progress}%`;
-    el.progressPercent.textContent = `${Math.round(progress)}%`;
+    el.progressPercent.textContent = `${progress.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}%`;
   }
 
   function getAllPokemonOrdered() {
@@ -2074,8 +2080,6 @@
 
     const canEdit = canEditCurrentPlayer();
     el.entryMode.textContent = canEdit
-      ? "Modifications synchronisées avec Supabase."
-      : "Consultation seule. Connecte-toi pour modifier cette capture.";
     el.form.querySelectorAll("input, select").forEach((input) => {
       input.disabled = !canEdit;
       const output = el.form.querySelector(`[data-readonly-for="${input.id}"]`);

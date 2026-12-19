@@ -1837,3 +1837,832 @@ menu {
     grid-template-columns: minmax(80px, 30%) 1fr 58px;
   }
 }
+
+/* Refreshed visual system */
+:root {
+  --bg: #0a1020;
+  --bg-2: #111a2c;
+  --bg-3: #19263d;
+  --panel: rgba(18, 30, 50, .88);
+  --panel-solid: #111c30;
+  --panel-soft: rgba(255, 255, 255, .035);
+  --text: #f0f4fc;
+  --muted: #9aa9c1;
+  --line: rgba(165, 185, 218, .14);
+  --line-strong: rgba(255, 213, 106, .5);
+  --accent: #6de0d0;
+  --accent-strong: #35bcae;
+  --accent-soft: rgba(109, 224, 208, .12);
+  --gold: #ffd56a;
+  --gold-strong: #ffe8a6;
+  --shadow: 0 18px 48px rgba(2, 8, 20, .34);
+  --glow: 0 0 22px rgba(255, 213, 106, .13);
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(52, 102, 159, .22), transparent 34rem),
+    radial-gradient(ellipse at 92% 20%, rgba(39, 154, 147, .12), transparent 30rem),
+    linear-gradient(160deg, #0a1020 0%, #0d1728 52%, #0a1221 100%);
+  line-height: 1.5;
+}
+
+body::before {
+  opacity: .38;
+  background-size: 112px 112px;
+}
+
+main,
+.app-header {
+  width: min(1420px, calc(100% - 40px));
+}
+
+.app-header {
+  min-height: 156px;
+  padding: 22px 4px;
+}
+
+.app-header .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 10px;
+  color: var(--accent);
+  letter-spacing: .16em;
+}
+
+.app-header .eyebrow::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 12px rgba(255, 213, 106, .7);
+  content: "";
+}
+
+h1 {
+  font-size: clamp(2.8rem, 7vw, 5.2rem);
+  letter-spacing: .01em;
+  filter: none;
+}
+
+.stats {
+  min-width: 164px;
+  padding: 16px 20px;
+  border-color: var(--line);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(28, 46, 72, .9), rgba(15, 26, 44, .9));
+  box-shadow: var(--shadow);
+}
+
+.stats strong {
+  color: var(--gold);
+  font-size: 2.2rem;
+}
+
+.stats span {
+  font-size: .82rem;
+}
+
+.toolbar {
+  grid-template-columns: minmax(220px, 1.4fr) minmax(140px, .75fr) auto auto auto minmax(230px, auto);
+  gap: 10px;
+  margin: 0 -10px;
+  padding: 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(13, 23, 40, .9);
+  box-shadow: 0 12px 32px rgba(2, 8, 20, .24);
+  backdrop-filter: blur(18px);
+}
+
+.toolbar label > span {
+  color: var(--muted);
+  font-size: .72rem;
+  letter-spacing: .08em;
+}
+
+.toolbar input,
+.toolbar select {
+  min-height: 42px;
+  border-radius: 12px;
+  background-color: rgba(5, 12, 24, .58);
+}
+
+.toolbar-actions {
+  align-self: end;
+}
+
+.account-actions {
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+
+.account-actions > span {
+  margin-right: auto;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: .78rem;
+  white-space: nowrap;
+}
+
+.account-actions .tab {
+  min-height: 38px;
+  padding-inline: 14px;
+}
+
+.directory-view .toolbar,
+.profile-view .toolbar {
+  position: static;
+  display: flex;
+  justify-content: flex-end;
+  margin: -4px 0 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.directory-view .account-actions,
+.profile-view .account-actions {
+  min-height: 40px;
+  padding: 5px 8px 5px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(17, 28, 48, .72);
+}
+
+.connection-status:not(:empty) {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(17, 28, 48, .72);
+}
+
+.tabs {
+  gap: 7px;
+  padding: 18px 0 14px;
+  scrollbar-color: rgba(154, 169, 193, .3) transparent;
+}
+
+.tab {
+  min-height: 38px;
+  padding: 0 15px;
+  border-color: transparent;
+  background: rgba(255, 255, 255, .045);
+  color: #a9b6cb;
+  font-size: .9rem;
+  transition: background var(--transition), color var(--transition), border-color var(--transition), transform var(--transition);
+}
+
+.tab:hover {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, .075);
+  color: var(--text);
+  box-shadow: none;
+  transform: translateY(-1px);
+}
+
+.tab.active {
+  border-color: rgba(255, 213, 106, .4);
+  background: linear-gradient(135deg, rgba(255, 213, 106, .2), rgba(255, 213, 106, .1));
+  color: var(--gold-strong);
+  box-shadow: inset 0 0 0 1px rgba(255, 213, 106, .08);
+}
+
+.progress-panel {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 34%);
+  gap: 28px;
+  margin: 10px 0 22px;
+  padding: 22px 26px;
+  border-color: var(--line);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(109, 224, 208, .09), transparent 24rem),
+    linear-gradient(120deg, rgba(24, 39, 63, .96), rgba(16, 28, 47, .92));
+  box-shadow: var(--shadow);
+}
+
+.progress-panel h2 {
+  font-size: clamp(1.35rem, 2.6vw, 1.8rem);
+  letter-spacing: .045em;
+}
+
+.progress-panel p {
+  color: var(--muted);
+  font-size: .92rem;
+}
+
+.progress-display {
+  gap: 14px;
+}
+
+.progress-track {
+  height: 9px;
+  border: 1px solid rgba(255, 255, 255, .06);
+  background: rgba(4, 10, 20, .65);
+}
+
+.progress-track span {
+  background: linear-gradient(90deg, var(--accent-strong), var(--gold));
+  box-shadow: 0 0 18px rgba(109, 224, 208, .25);
+}
+
+.progress-percent {
+  min-width: 4.2em;
+  padding: 4px 9px;
+  border: 1px solid rgba(255, 213, 106, .2);
+  border-radius: 999px;
+  background: rgba(255, 213, 106, .08);
+  color: var(--gold);
+  font-family: Rajdhani, Nunito, sans-serif;
+  font-size: .9rem;
+}
+
+.directory-view .progress-display,
+.profile-view .progress-display {
+  display: none;
+}
+
+.dex-grid {
+  grid-template-columns: repeat(auto-fill, minmax(142px, 1fr));
+  gap: 14px;
+  padding: 4px 0 64px;
+}
+
+.directory-view .dex-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 18px;
+  padding-top: 4px;
+}
+
+.grid-separator {
+  grid-column: 1 / -1;
+  margin: 18px 0 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--gold);
+  font-family: Rajdhani, Nunito, sans-serif;
+  font-size: 1.25rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.pokemon-card {
+  min-height: 178px;
+  grid-template-rows: auto 96px minmax(2.25em, auto) auto;
+  padding: 13px 10px;
+  border-color: rgba(160, 181, 213, .13);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(109, 224, 208, .08), transparent 58%),
+    linear-gradient(160deg, rgba(26, 42, 66, .96), rgba(15, 25, 42, .98));
+  box-shadow: 0 8px 22px rgba(2, 8, 20, .2);
+  transform: none;
+}
+
+.pokemon-card::before {
+  top: 12px;
+  right: 12px;
+  color: #8293ac;
+}
+
+.pokemon-card img {
+  width: 90px;
+  height: 90px;
+  filter: grayscale(1) brightness(.53) drop-shadow(0 8px 14px rgba(0, 0, 0, .35));
+}
+
+.pokemon-card:hover {
+  border-color: rgba(109, 224, 208, .38);
+  background:
+    radial-gradient(circle at 50% 38%, rgba(109, 224, 208, .15), transparent 60%),
+    linear-gradient(160deg, #1b2c46, #111e32);
+  box-shadow: 0 15px 32px rgba(2, 8, 20, .38), 0 0 22px rgba(109, 224, 208, .08);
+  transform: translateY(-3px);
+}
+
+.pokemon-card.owned {
+  border-color: rgba(255, 213, 106, .4);
+  background:
+    radial-gradient(circle at 50% 38%, rgba(255, 213, 106, .14), transparent 60%),
+    linear-gradient(160deg, #26344a, #151f31);
+  box-shadow: 0 10px 26px rgba(2, 8, 20, .28), inset 0 0 0 1px rgba(255, 213, 106, .04);
+}
+
+.pokemon-card.owned::before,
+.pokemon-card.owned .owned-mark {
+  color: var(--gold);
+  text-shadow: 0 0 14px rgba(255, 213, 106, .35);
+}
+
+.pokemon-card.owned img,
+.pokemon-card:hover img {
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .38));
+}
+
+.pokemon-name {
+  font-size: 1.04rem;
+}
+
+.meta-line {
+  color: #9eacc1;
+  font-size: .68rem;
+}
+
+.player-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 210px;
+  padding: 22px;
+  border-color: var(--line);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(109, 224, 208, .2), transparent 13rem),
+    linear-gradient(145deg, #1a2c47, #101c30 75%);
+  box-shadow: var(--shadow);
+  transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+
+.player-card::before {
+  position: absolute;
+  z-index: -1;
+  top: -34px;
+  right: -24px;
+  width: 148px;
+  height: 148px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(109, 224, 208, .12), transparent 70%);
+  content: "";
+}
+
+.player-card::after {
+  position: absolute;
+  top: 22px;
+  right: 24px;
+  color: var(--gold);
+  content: "✦";
+  font-size: 1.35rem;
+  opacity: .8;
+}
+
+.player-card:hover {
+  border-color: rgba(255, 213, 106, .42);
+  box-shadow: var(--shadow), 0 0 24px rgba(255, 213, 106, .08);
+  transform: translateY(-4px);
+}
+
+.player-card strong {
+  position: relative;
+  z-index: 1;
+  font-size: 1.8rem;
+}
+
+.player-card span:last-child {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 213, 106, .2);
+  border-radius: 999px;
+  background: rgba(255, 213, 106, .08);
+  color: var(--gold);
+  font-size: .76rem;
+}
+
+.empty-state {
+  padding: 56px 20px;
+  border: 1px dashed rgba(160, 181, 213, .22);
+  border-radius: 18px;
+  background: rgba(18, 30, 50, .48);
+  color: var(--muted);
+}
+
+.profile-panel {
+  gap: 18px;
+}
+
+.profile-settings-card,
+.stats-card,
+.stats-kpi,
+.stats-intro {
+  border-color: var(--line);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(25, 40, 63, .92), rgba(15, 25, 42, .92));
+  box-shadow: var(--shadow);
+}
+
+.profile-settings-card {
+  padding: 22px;
+}
+
+.profile-settings-card h3,
+.stats-intro h3 {
+  color: var(--text);
+}
+
+.profile-settings-card form {
+  gap: 14px;
+}
+
+.stats-kpi {
+  border-radius: 16px;
+}
+
+.stats-card {
+  padding: 22px;
+}
+
+.stats-card-title {
+  color: var(--accent);
+}
+
+.stats-kpi-value {
+  color: var(--gold);
+}
+
+.stat-bar-track {
+  background: rgba(4, 10, 20, .62);
+}
+
+.stat-bar-fill {
+  background: linear-gradient(90deg, var(--accent-strong), var(--gold));
+}
+
+.stat-bar-clickable:hover {
+  background: rgba(109, 224, 208, .07);
+}
+
+.hunt-panel {
+  gap: 22px;
+  padding: clamp(22px, 4vw, 42px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 213, 106, .14), transparent 28rem),
+    linear-gradient(145deg, rgba(24, 39, 63, .98), rgba(13, 23, 39, .98));
+  box-shadow: var(--shadow);
+}
+
+.hunt-copy > p:not(.eyebrow) {
+  color: var(--muted);
+}
+
+.hunt-copy h3 {
+  color: var(--gold);
+}
+
+.hunt-card .pokemon-card {
+  border-radius: 20px;
+}
+
+dialog {
+  max-height: min(92dvh, 900px);
+  overflow-y: auto;
+  border-color: rgba(160, 181, 213, .2);
+  border-radius: 22px;
+  background: var(--panel-solid);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, .56);
+}
+
+dialog::backdrop {
+  background: rgba(3, 8, 17, .78);
+  backdrop-filter: blur(8px);
+}
+
+#entry-form,
+#auth-form,
+#mfa-form,
+#profile-form {
+  padding: clamp(18px, 4vw, 28px);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(109, 224, 208, .075), transparent 25rem),
+    linear-gradient(155deg, #17253b, #101a2d);
+}
+
+.dialog-head {
+  margin-bottom: 14px;
+}
+
+.dialog-head h2 {
+  color: var(--text);
+}
+
+.dialog-preview {
+  border-color: rgba(160, 181, 213, .16);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .035);
+}
+
+input,
+select {
+  border-color: rgba(160, 181, 213, .18);
+  border-radius: 12px;
+  background-color: rgba(6, 12, 23, .62);
+  transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+}
+
+input:focus,
+select:focus {
+  border-color: rgba(109, 224, 208, .58);
+  box-shadow: 0 0 0 3px rgba(109, 224, 208, .1);
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: .62;
+  transform: none;
+}
+
+.primary {
+  border-color: var(--gold);
+  background: linear-gradient(135deg, #ffe08a, #f8c94f);
+  color: #192033;
+  box-shadow: 0 8px 20px rgba(255, 213, 106, .16);
+}
+
+.primary:hover {
+  border-color: #fff0bd;
+  background: #ffe8a6;
+  color: #101827;
+}
+
+.danger {
+  border-color: rgba(255, 107, 125, .24);
+  background: rgba(255, 107, 125, .07);
+}
+
+.danger:hover {
+  border-color: rgba(255, 107, 125, .5);
+  background: rgba(255, 107, 125, .13);
+  color: #ff9aa7;
+  box-shadow: 0 0 18px rgba(255, 107, 125, .1);
+}
+
+.timeline-results {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: rgba(15, 25, 42, .75);
+}
+
+.timeline-back {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .045);
+}
+
+@media (max-width: 1080px) {
+  .toolbar {
+    grid-template-columns: minmax(180px, 1fr) minmax(130px, .65fr) auto auto;
+  }
+
+  .toolbar-actions,
+  .account-actions {
+    grid-column: span 2;
+  }
+
+  .account-actions {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 760px) {
+  main,
+  .app-header {
+    width: min(100% - 28px, 1420px);
+  }
+
+  .app-header {
+    min-height: 130px;
+    align-items: center;
+    padding: 22px 0;
+  }
+
+  .app-header::before {
+    top: 20px;
+    right: 22%;
+  }
+
+  h1 {
+    font-size: clamp(2.45rem, 10vw, 4rem);
+  }
+
+  .stats {
+    min-width: 120px;
+    padding: 12px 14px;
+    border-radius: 15px;
+  }
+
+  .stats strong {
+    font-size: 1.8rem;
+  }
+
+  .toolbar {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 12px;
+    border-radius: 16px;
+  }
+
+  .toolbar .search,
+  .toolbar-actions,
+  .account-actions {
+    grid-column: 1 / -1;
+  }
+
+  .toolbar-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .account-actions {
+    justify-content: flex-start;
+  }
+
+  .directory-view .toolbar,
+  .profile-view .toolbar {
+    display: flex;
+    justify-content: flex-start;
+    margin: 0 0 8px;
+    padding: 0;
+  }
+
+  .directory-view .account-actions,
+  .profile-view .account-actions {
+    max-width: 100%;
+    justify-content: flex-start;
+    border-radius: 14px;
+  }
+
+  .directory-view .account-actions > span,
+  .profile-view .account-actions > span {
+    flex: 1 1 100%;
+    padding: 5px 6px 0;
+  }
+
+  .tabs {
+    gap: 6px;
+    margin-inline: -2px;
+    padding: 14px 2px 12px;
+  }
+
+  .tab {
+    min-height: 36px;
+    padding-inline: 13px;
+  }
+
+  .progress-panel {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin: 8px 0 16px;
+    padding: 18px;
+    border-radius: 17px;
+  }
+
+  .progress-display {
+    width: 100%;
+  }
+
+  .dex-grid {
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+    gap: 10px;
+  }
+
+  .directory-view .dex-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 12px;
+  }
+
+  .pokemon-card {
+    min-height: 158px;
+    grid-template-rows: auto 80px minmax(2.25em, auto) auto;
+    padding: 10px 7px;
+    border-radius: 15px;
+  }
+
+  .pokemon-card img {
+    width: 76px;
+    height: 76px;
+  }
+
+  .pokemon-name {
+    font-size: .92rem;
+  }
+
+  .player-card {
+    min-height: 178px;
+    padding: 18px;
+    border-radius: 17px;
+  }
+
+  .profile-panel {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .profile-settings-card,
+  .stats-card {
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  .stats-page {
+    gap: 14px;
+  }
+
+  .stats-kpis {
+    gap: 10px;
+  }
+
+  .stats-kpi {
+    min-width: 0;
+    padding: 14px;
+  }
+
+  .stats-kpi-value {
+    font-size: 1.7rem;
+  }
+
+  .timeline-results {
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  dialog {
+    width: min(620px, calc(100% - 20px));
+    max-height: calc(100dvh - 20px);
+    border-radius: 18px;
+  }
+
+  .dialog-preview {
+    border-radius: 15px;
+  }
+}
+
+@media (max-width: 420px) {
+  main,
+  .app-header {
+    width: calc(100% - 22px);
+  }
+
+  .app-header {
+    gap: 12px;
+  }
+
+  .app-header .eyebrow {
+    font-size: .72rem;
+  }
+
+  h1 {
+    font-size: clamp(2.1rem, 10vw, 3rem);
+  }
+
+  .stats {
+    min-width: 102px;
+    padding: 10px 11px;
+  }
+
+  .stats span {
+    font-size: .7rem;
+  }
+
+  .dex-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .directory-view .dex-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stat-bar-row {
+    grid-template-columns: minmax(66px, 27%) 1fr 54px;
+    gap: 7px;
+  }
+
+  menu {
+    flex-wrap: wrap;
+  }
+
+  menu button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
