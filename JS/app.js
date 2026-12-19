@@ -71,7 +71,6 @@
     mfaForm: document.querySelector("#mfa-form"),
     mfaTitle: document.querySelector("#mfa-title"),
     mfaInstructions: document.querySelector("#mfa-instructions"),
-    mfaRecovery: document.querySelector("#mfa-recovery"),
     mfaQr: document.querySelector("#mfa-qr"),
     mfaSecretLabel: document.querySelector("#mfa-secret-label"),
     mfaSecret: document.querySelector("#mfa-secret"),
@@ -703,9 +702,7 @@
       el.mfaInstructions.textContent = "Saisis le code à 6 chiffres affiché dans Google Authenticator.";
       el.mfaQr.hidden = true;
       el.mfaSecretLabel.hidden = true;
-      el.mfaRecovery.hidden = false;
     } else {
-      el.mfaRecovery.hidden = true;
       for (const factor of totpFactors.filter((item) => item.status === "unverified")) {
         const { error } = await state.client.auth.mfa.unenroll({ factorId: factor.id });
         if (error) throw error;
@@ -752,7 +749,6 @@
     el.mfaInstructions.textContent = "La double authentification n'a pas pu démarrer. Déconnecte-toi puis réessaie.";
     el.mfaQr.hidden = true;
     el.mfaSecretLabel.hidden = true;
-    el.mfaRecovery.hidden = true;
     el.mfaCode.disabled = true;
     el.mfaSubmit.hidden = true;
     el.mfaError.textContent = error.message;
@@ -809,9 +805,9 @@
     }
   }
 
-  async function signOut(successMessage = "Session fermee. Le dex reste consultable publiquement.") {
+  async function signOut(successMessage = "") {
     if (typeof successMessage !== "string") {
-      successMessage = "Session fermee. Le dex reste consultable publiquement.";
+      successMessage = "";
     }
     try {
       const { error } = await state.client.auth.signOut();
