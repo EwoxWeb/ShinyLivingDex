@@ -12,6 +12,6 @@ Le dex est public en lecture. Les modifications exigent un compte editeur et une
 
 La cle publishable/anon est faite pour etre utilisee dans le navigateur. La lecture reste publique, mais les regles RLS et l'import JSON exigent une session authentifiee avec le niveau MFA AAL2. Ne place jamais la cle `service_role` dans les fichiers du site.
 
-Conserve la cle manuelle TOTP dans un endroit securise. Si tu perds l'acces a ton application d'authentification, l'administrateur du projet devra reinitialiser le facteur MFA de ton compte.
+Conserve la cle manuelle TOTP dans un endroit securise. Si tu n'as pas scanne le QR code mais qu'un code est demande, deconnecte-toi puis supprime le facteur existant dans **Authentication > Users**, sur la fiche du compte editeur; reconnecte-toi pour obtenir un nouveau QR code. La meme reinitialisation par l'administrateur est necessaire en cas de perte de l'appareil.
 
 Si ce navigateur contient encore d'anciennes captures locales, une proposition d'import apparaitra apres la premiere connexion lorsque la base est vide.
