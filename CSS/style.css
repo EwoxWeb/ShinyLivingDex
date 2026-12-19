@@ -281,6 +281,44 @@ input::placeholder {
   color: rgba(134, 167, 199, .62);
 }
 
+.readonly-value {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(8, 16, 30, .62);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+
+.readonly-value[hidden] {
+  display: none;
+}
+
+.read-only input,
+.read-only select {
+  display: none;
+}
+
+.read-only menu {
+  display: none;
+}
+
+.read-only .caught-toggle > span:not(.readonly-value) {
+  display: none;
+}
+
+.read-only .caught-toggle .readonly-value {
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 .import-button input {
   position: absolute;
   inline-size: 1px;

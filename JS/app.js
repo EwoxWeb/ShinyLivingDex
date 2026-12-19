@@ -148,6 +148,7 @@
     fillSelect(el.game, games, "Jeu non renseigné");
     fillSelect(el.method, methods, "Méthode non renseignée");
     el.ball.innerHTML = balls.map((ball) => `<option value="${escapeHtml(ball)}">${escapeHtml(ball || "Non renseignee")}</option>`).join("");
+    initializeReadOnlyFields();
     bindEvents();
     renderTabs();
     renderFormTabs();
@@ -259,6 +260,16 @@
       openGamePage(row.dataset.openGame);
     });
     window.addEventListener("hashchange", handleHashChange);
+  }
+
+  function initializeReadOnlyFields() {
+    el.form.querySelectorAll("input, select").forEach((control) => {
+      const output = document.createElement("output");
+      output.className = "readonly-value";
+      output.dataset.readonlyFor = control.id;
+      output.hidden = true;
+      control.closest("label").append(output);
+    });
   }
 
   async function connectToSupabase() {
@@ -2067,10 +2078,26 @@
       : "Consultation seule. Connecte-toi pour modifier cette capture.";
     el.form.querySelectorAll("input, select").forEach((input) => {
       input.disabled = !canEdit;
+      const output = el.form.querySelector(`[data-readonly-for="${input.id}"]`);
+      output.textContent = getReadOnlyValue(input);
+      output.hidden = canEdit;
     });
+    el.form.classList.toggle("read-only", !canEdit);
     el.saveEntry.hidden = !canEdit;
     el.deleteEntry.hidden = !canEdit;
     el.dialog.showModal();
+  }
+
+  function getReadOnlyValue(control) {
+    if (control.type === "checkbox") return control.checked ? "Shiny obtenu" : "Pas encore obtenu";
+    if (control instanceof HTMLSelectElement) {
+      return control.selectedOptions[0]?.textContent.trim() || "Non renseigné";
+    }
+    if (control.type === "date" && control.value) {
+      const [year, month, day] = control.value.split("-");
+      return `${day}/${month}/${year}`;
+    }
+    return control.value.trim() || "Non renseigné";
   }
 
   // Cache pour éviter des requêtes répétées
