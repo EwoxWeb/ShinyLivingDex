@@ -79,19 +79,6 @@
 
     <section id="profile-panel" class="profile-panel" hidden>
       <article class="profile-settings-card">
-        <h3>Pseudo public</h3>
-        <p>Ce pseudo apparaît dans l’annuaire et sur ton Living Dex.</p>
-        <form id="account-nickname-form">
-          <label>
-            <span>Pseudo (2 à 32 caractères)</span>
-            <input id="account-nickname" type="text" minlength="2" maxlength="32" autocomplete="nickname" required>
-          </label>
-          <p id="account-nickname-status" class="connection-status" role="status" aria-live="polite" hidden></p>
-          <button class="primary" type="submit">Enregistrer le pseudo</button>
-        </form>
-      </article>
-
-      <article class="profile-settings-card">
         <h3>E-mail de connexion</h3>
         <p>Supabase peut demander de confirmer le changement par e-mail.</p>
         <form id="account-email-form">
@@ -208,7 +195,7 @@
         </div>
         <button id="close-auth" class="icon-button" type="button" aria-label="Fermer">x</button>
       </div>
-      <p class="connection-status">Les comptes sont créés par l'administrateur. Il n'y a pas d'inscription publique.</p>
+      <p class="connection-status">Connexion réservée au propriétaire du Living Dex. L'inscription est désactivée.</p>
       <label>
         <span>Adresse e-mail</span>
         <input id="login-email" type="email" autocomplete="username" required>
@@ -244,27 +231,6 @@
       <menu>
         <button id="mfa-signout" type="button">Annuler et se déconnecter</button>
         <button id="mfa-submit" class="primary" type="submit">Vérifier le code</button>
-      </menu>
-    </form>
-  </dialog>
-
-  <dialog id="profile-dialog">
-    <form id="profile-form">
-      <div class="dialog-head">
-        <div>
-          <p class="eyebrow">Profil public</p>
-          <h2>Choisis ton pseudo</h2>
-        </div>
-      </div>
-      <p class="connection-status">Ce pseudo sera visible dans l’annuaire et sur ton Living Dex.</p>
-      <label>
-        <span>Pseudo (2 à 32 caractères)</span>
-        <input id="profile-nickname" type="text" minlength="2" maxlength="32" autocomplete="nickname" required>
-      </label>
-      <p id="profile-error" class="connection-status error-message" role="alert" hidden></p>
-      <menu>
-        <button id="profile-logout" type="button">Déconnexion</button>
-        <button id="profile-save" class="primary" type="submit">Créer mon profil</button>
       </menu>
     </form>
   </dialog>

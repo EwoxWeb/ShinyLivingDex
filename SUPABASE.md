@@ -1,20 +1,17 @@
 # Configuration Supabase
 
-Le site comporte un annuaire public de joueurs. Chaque profil affiche un pseudo public et son Living Dex. Chaque joueur ne peut modifier que ses propres captures et doit valider la double authentification TOTP. L'inscription publique reste desactivee; les comptes sont ajoutes manuellement dans Supabase.
+Le site est un Living Dex personnel avec un seul compte proprietaire. Les captures restent consultables publiquement; seules les modifications du compte proprietaire, apres validation du MFA TOTP, sont autorisees. Les inscriptions publiques doivent rester desactivees.
 
-## Mise en place
+## Installation et retour au stockage personnel
 
-1. Cree un projet sur [Supabase](https://supabase.com/).
-2. Dans **Authentication > Users**, cree d'abord ton compte avec **Add user**. N'active pas les inscriptions publiques.
-3. Dans **SQL Editor**, execute [`supabase/schema.sql`](./supabase/schema.sql). Il met a niveau la table existante sans supprimer les captures; si elle contient des captures et qu'un seul compte Auth existe, il les attribue a ce compte. Execute cette migration avant de creer les comptes des autres joueurs.
-4. Dans **Project Settings > API**, copie l'URL du projet et la cle **publishable** (ou l'ancienne cle `anon`) dans [`JS/supabase-config.js`](./JS/supabase-config.js).
-5. Publie le site en HTTPS. Au premier login, chaque joueur choisit un pseudo public et configure Google Authenticator avec le QR code; ensuite son code sera demande a chaque connexion avant toute modification.
-6. Pour inviter un joueur, cree son utilisateur dans **Authentication > Users**. Il se connectera avec les identifiants que tu lui fournis, validera son MFA et choisira son pseudo. Les visiteurs peuvent ensuite le trouver dans l'annuaire.
+1. Dans **Authentication > Users**, cree ton compte Supabase si ce n'est pas deja fait.
+2. Fais une sauvegarde de la base avant la migration. Dans **SQL Editor**, execute [`supabase/schema.sql`](./supabase/schema.sql). Le script convertit les captures du modele multi-joueurs au format historique, une ligne par Pokemon, conserve les donnees du proprietaire, supprime les pseudos publics et bloque l'edition par les autres comptes Auth.
+3. La migration identifie le proprietaire depuis l'unique profil existant. S'il y a plusieurs profils ou des captures appartenant a plusieurs joueurs, le script s'arrete sans convertir ni supprimer les captures; il faudra resoudre ces proprietaires explicitement avant de le relancer.
+4. Dans **Project Settings > API**, configure l'URL du projet et la cle **publishable** (ou l'ancienne cle `anon`) dans [`JS/supabase-config.js`](./JS/supabase-config.js).
+5. Publie le site en HTTPS. A la premiere connexion, configure Google Authenticator avec le QR code; les connexions suivantes exigent le code TOTP avant toute modification.
 
-La cle publishable/anon est faite pour etre utilisee dans le navigateur. La lecture des profils et des dex est publique; les regles RLS exigent que toute ecriture soit authentifiee, limitee au joueur proprietaire et validee en MFA AAL2. Ne place jamais la cle `service_role` dans les fichiers du site.
+Le proprietaire du dex est conserve dans le schema prive Supabase et initialise une seule fois par le script. Les autres comptes Auth ne peuvent pas modifier les captures, meme s'ils existent encore dans le projet. La lecture est publique. Ne place jamais la cle `service_role` dans les fichiers du site.
 
-Une fois connecte avec le MFA, l'onglet **Profil** permet de modifier le pseudo, l'adresse e-mail de connexion et le mot de passe. Le changement d'e-mail peut necessiter une confirmation envoyee par Supabase. L'action de reinitialisation du MFA supprime le facteur TOTP et deconnecte le joueur; a la prochaine connexion, il pourra scanner un nouveau QR code.
+L'onglet **Profil** permet toujours au proprietaire de modifier son adresse e-mail et son mot de passe, et de reinitialiser le MFA. Le changement d'adresse peut necessiter une confirmation e-mail Supabase. Une reinitialisation MFA supprime le facteur TOTP et deconnecte le compte.
 
-Conserve la cle manuelle TOTP dans un endroit securise. Si tu n'as pas scanne le QR code mais qu'un code est demande, deconnecte-toi puis supprime le facteur existant dans **Authentication > Users**, sur la fiche du compte joueur; reconnecte-toi pour obtenir un nouveau QR code. La meme reinitialisation par l'administrateur est necessaire en cas de perte de l'appareil.
-
-Si ce navigateur contient encore d'anciennes captures locales, une proposition d'import apparaitra apres la premiere connexion lorsque la base est vide.
+Si ce navigateur contient encore d'anciennes captures locales, l'application proposera de les importer dans la base lorsque celle-ci est vide.
