@@ -2112,6 +2112,8 @@ h1 {
 
 .pokemon-card {
   min-height: 178px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 178px;
   grid-template-rows: auto 96px minmax(2.25em, auto) auto;
   padding: 13px 10px;
   border-color: rgba(160, 181, 213, .13);
@@ -2165,6 +2167,14 @@ h1 {
 
 .pokemon-name {
   font-size: 1.04rem;
+}
+
+.load-more-button {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(100%, 360px);
+  margin: 12px auto;
+  white-space: normal;
 }
 
 .meta-line {

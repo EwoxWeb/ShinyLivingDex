@@ -1,5 +1,7 @@
 (function () {
   const STORAGE_KEY = "shiny-living-dex-v1";
+  const CARD_BATCH_SIZE = 120;
+  let gridLoadObserver = null;
 
   const games = [
     "Pokemon Legend Z-A", "Pokemon Ecarlate", "Pokemon Violet", "Legendes Pokemon Arceus", "Pokemon Epee",
@@ -23,9 +25,11 @@
 
   const state = {
     pokemon: [],
+    allPokemonOrdered: [],
     entries: {},
     entriesLoaded: false,
     routeRequestId: 0,
+    entryRequestId: 0,
     localMigrationUserId: null,
     client: null,
     session: null,
@@ -39,6 +43,8 @@
     huntPickId: null,
     search: "",
     status: "all",
+    visiblePokemonCount: CARD_BATCH_SIZE,
+    searchTimer: null,
     current: null
   };
 
@@ -143,6 +149,10 @@
     renderTabs();
     renderFormTabs();
     state.pokemon = await loadPokemon();
+    state.allPokemonOrdered = state.pokemon.slice().sort((a, b) => {
+      if (a.isForm !== b.isForm) return a.isForm ? 1 : -1;
+      return (a.dex || 9999) - (b.dex || 9999) || a.name.localeCompare(b.name);
+    });
     await connectToSupabase();
     render();
     await offerLocalMigration();
@@ -151,10 +161,13 @@
   function bindEvents() {
     el.search.addEventListener("input", () => {
       state.search = el.search.value.trim().toLowerCase();
-      render();
+      state.visiblePokemonCount = CARD_BATCH_SIZE;
+      clearTimeout(state.searchTimer);
+      state.searchTimer = setTimeout(render, 120);
     });
     el.status.addEventListener("change", () => {
       state.status = el.status.value;
+      state.visiblePokemonCount = CARD_BATCH_SIZE;
       render();
     });
     el.form.addEventListener("submit", saveCurrentEntry);
@@ -171,6 +184,16 @@
     el.accountPasswordForm.addEventListener("submit", updateAccountPassword);
     el.resetMfaButton.addEventListener("click", resetMfa);
     document.querySelector("#mfa-signout").addEventListener("click", () => signOut());
+    el.grid.addEventListener("click", (event) => {
+      const loadMoreButton = event.target.closest("[data-load-more]");
+      if (loadMoreButton) {
+        state.visiblePokemonCount += CARD_BATCH_SIZE;
+        render();
+        return;
+      }
+      const card = event.target.closest(".pokemon-card[data-id]");
+      if (card) openEntry(card.dataset.id);
+    });
     el.authDialog.addEventListener("cancel", (event) => {
       if (state.session && !state.mfaVerified) event.preventDefault();
     });
@@ -328,6 +351,7 @@
     }
 
     state.activePage = pageId;
+    state.visiblePokemonCount = CARD_BATCH_SIZE;
     const requestId = ++state.routeRequestId;
     if (!state.client || !state.storageReady) {
       render();
@@ -830,15 +854,12 @@
   }
 
   function render() {
+    gridLoadObserver?.disconnect();
     document.querySelector(".progress-panel").style.display = "";
     document.querySelector(".progress-track").style.display = "";
     if (state.activePage === "profile" && !canEditCurrentPlayer()) state.activePage = "all";
     if (!pages.some((page) => page.id === state.activePage)) state.activePage = "all";
     const page = pages.find((item) => item.id === state.activePage);
-    const pagePokemon = getPagePokemon(page);
-    const filtered = pagePokemon.filter(matchesFilters);
-    const owned = pagePokemon.filter((pokemon) => state.entries[pokemon.id]?.caught).length;
-    const totalOwned = state.pokemon.filter((pokemon) => state.entries[pokemon.id]?.caught).length;
     const isProfile = Boolean(page.profile);
     document.body.dataset.view = isProfile ? "profile"
         : page.hunt ? "hunt"
@@ -874,7 +895,7 @@
     }
 
     if (page.hunt) {
-      renderHuntPage(pagePokemon, owned);
+      renderHuntPage(getPagePokemon(page));
       return;
     }
 
@@ -883,16 +904,33 @@
       return;
     }
 
+    const pagePokemon = getPagePokemon(page);
+    const filtered = [];
+    let owned = 0;
+    for (const pokemon of pagePokemon) {
+      if (state.entries[pokemon.id]?.caught) owned += 1;
+      if (matchesFilters(pokemon)) filtered.push(pokemon);
+    }
+    const totalOwned = page.all
+      ? owned
+      : state.pokemon.reduce((count, pokemon) => count + Number(Boolean(state.entries[pokemon.id]?.caught)), 0);
+
     const formCategory = formCategories.find((category) => category.id === state.activeFormCategory);
     el.pageTitle.textContent = page.forms ? `${page.title} - ${formCategory.label}` : page.title;
     el.pageSubtitle.textContent = `${owned} / ${pagePokemon.length} shiny renseignes`;
     setProgress(pagePokemon.length ? (owned / pagePokemon.length) * 100 : 0);
     el.ownedCount.textContent = totalOwned;
     el.totalCount.textContent = `/ ${state.pokemon.length} captures`;
-    el.grid.innerHTML = filtered.length ? renderGridCards(filtered, page) : `<p class="empty-state">Aucun Pokemon pour ces filtres.</p>`;
-    el.grid.querySelectorAll(".pokemon-card").forEach((button) => {
-      button.addEventListener("click", () => openEntry(button.dataset.id));
-    });
+    if (!filtered.length) {
+      el.grid.innerHTML = `<p class="empty-state">Aucun Pokemon pour ces filtres.</p>`;
+      return;
+    }
+
+    const visiblePokemon = filtered.slice(0, state.visiblePokemonCount);
+    const remaining = filtered.length - visiblePokemon.length;
+    el.grid.innerHTML = renderGridCards(visiblePokemon, page)
+      + (remaining > 0 ? renderLoadMoreButton(remaining) : "");
+    observeLoadMoreButton();
   }
 
   function renderProfilePage() {
@@ -929,12 +967,7 @@
   }
 
   function getAllPokemonOrdered() {
-    return state.pokemon
-      .slice()
-      .sort((a, b) => {
-        if (a.isForm !== b.isForm) return a.isForm ? 1 : -1;
-        return (a.dex || 9999) - (b.dex || 9999) || a.name.localeCompare(b.name);
-      });
+    return state.allPokemonOrdered;
   }
 
   function matchesFilters(pokemon) {
@@ -964,7 +997,7 @@
       <button class="pokemon-card ${entry.caught ? "owned" : ""}" type="button" data-id="${escapeHtml(pokemon.id)}">
         <span class="dex-number">#${String(pokemon.dex).padStart(3, "0")}</span>
         ${entry.caught ? `<span class="owned-mark">*</span>` : ""}
-        <img src="${escapeHtml(pokemon.image)}" alt="${escapeHtml(pokemon.name)}" loading="lazy">
+        <img src="${escapeHtml(pokemon.image)}" alt="${escapeHtml(pokemon.name)}" width="96" height="96" loading="lazy" decoding="async" fetchpriority="low">
         <span class="pokemon-name">${escapeHtml(pokemon.name)}</span>
         ${meta ? `<span class="meta-line">${escapeHtml(meta)}</span>` : ""}
       </button>
@@ -982,8 +1015,34 @@
     }).join("");
   }
 
-  function renderHuntPage(pagePokemon, owned) {
-    const missing = pagePokemon.filter((pokemon) => !state.entries[pokemon.id]?.caught);
+  function renderLoadMoreButton(remaining) {
+    const nextCount = Math.min(CARD_BATCH_SIZE, remaining);
+    return `<button class="load-more-button" type="button" data-load-more>Afficher les ${nextCount} suivants · ${remaining} restants</button>`;
+  }
+
+  function observeLoadMoreButton() {
+    const button = el.grid.querySelector("[data-load-more]");
+    if (!button || !("IntersectionObserver" in window)) return;
+
+    if (!gridLoadObserver) {
+      gridLoadObserver = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          state.visiblePokemonCount += CARD_BATCH_SIZE;
+          render();
+        }
+      }, { rootMargin: "700px 0px" });
+    }
+
+    gridLoadObserver.observe(button);
+  }
+
+  function renderHuntPage(pagePokemon) {
+    const missing = [];
+    let owned = 0;
+    for (const pokemon of pagePokemon) {
+      if (state.entries[pokemon.id]?.caught) owned += 1;
+      else missing.push(pokemon);
+    }
     let currentPick =
       missing.find((pokemon) => pokemon.id === state.huntPickId);
 
@@ -1021,7 +1080,6 @@
       await animateHuntRoll(missing);
       render();
     });
-    el.grid.querySelector(".pokemon-card").addEventListener("click", () => openEntry(currentPick.id));
   }
 
   // ========================
@@ -1475,14 +1533,6 @@
         renderStatsPageOptimized();
       });
 
-    // Les cartes Pokémon restent cliquables
-    el.grid
-      .querySelectorAll(".pokemon-card")
-      .forEach((card) => {
-        card.addEventListener("click", () => {
-          openEntry(card.dataset.id);
-        });
-      });
   }
 
   function openGamePage(game) {
@@ -1562,14 +1612,6 @@
         renderStatsPageOptimized();
       });
 
-    // Ouverture des fiches Pokémon
-    el.grid
-      .querySelectorAll(".pokemon-card")
-      .forEach((card) => {
-        card.addEventListener("click", () => {
-          openEntry(card.dataset.id);
-        });
-      });
   }
 
   function renderTimelineChart(title, entries) {
@@ -1853,15 +1895,6 @@
         renderStatsPageOptimized();
       });
 
-    /* Cartes Pokémon */
-
-    el.grid
-      .querySelectorAll(".pokemon-card")
-      .forEach((card) => {
-        card.addEventListener("click", () => {
-          openEntry(card.dataset.id);
-        });
-      });
   }
 
   function chooseRandomPokemon(pokemon) {
@@ -1872,6 +1905,7 @@
   async function openEntry(id) {
     const pokemon = state.pokemon.find((item) => item.id === id);
     if (!pokemon) return;
+    const requestId = ++state.entryRequestId;
     const entry = state.entries[id] || {};
     state.current = pokemon;
 
@@ -1900,21 +1934,28 @@
     el.gender.value = entry.gender || "";
     el.date.value = entry.date || "";
 
-    const chain = await fetchEvolutionChain(pokemon);
-    buildOriginSelect(chain, pokemon.name, entry.origin || "");
-
     const canEdit = canEditCurrentPlayer();
-    el.entryMode.textContent = canEdit
+    el.entryMode.textContent = "";
+    if (canEdit) {
+      el.origin.innerHTML = `<option value="">Chargement des évolutions…</option>`;
+    }
     el.form.querySelectorAll("input, select").forEach((input) => {
-      input.disabled = !canEdit;
+      input.disabled = !canEdit || input === el.origin;
       const output = el.form.querySelector(`[data-readonly-for="${input.id}"]`);
-      output.textContent = getReadOnlyValue(input);
+      output.textContent = input === el.origin
+        ? formatOriginLabel(entry.origin) || "Non renseignée"
+        : getReadOnlyValue(input);
       output.hidden = canEdit;
     });
     el.form.classList.toggle("read-only", !canEdit);
     el.saveEntry.hidden = !canEdit;
     el.deleteEntry.hidden = !canEdit;
     el.dialog.showModal();
+
+    if (!canEdit) return;
+    const chain = await fetchEvolutionChain(pokemon);
+    if (requestId !== state.entryRequestId || !el.dialog.open) return;
+    buildOriginSelect(chain, pokemon.name, entry.origin || "");
   }
 
   function getReadOnlyValue(control) {
@@ -1997,6 +2038,12 @@
       `;
     }
 
+    if (savedValue && !Array.from(el.origin.options).some((option) => option.value === savedValue)) {
+      const savedOption = document.createElement("option");
+      savedOption.value = savedValue;
+      savedOption.textContent = formatOriginLabel(savedValue);
+      el.origin.append(savedOption);
+    }
     el.origin.value = savedValue;
     el.origin.disabled = false;
   }
@@ -2018,7 +2065,7 @@
       ball: el.ball.value,
       gender: el.gender.value,
       date: el.date.value,
-      origin: el.origin.value
+      origin: el.origin.disabled ? state.entries[state.current.id]?.origin || "" : el.origin.value
     };
     const shouldDelete = !entry.caught && !hasDetails(entry);
     try {
