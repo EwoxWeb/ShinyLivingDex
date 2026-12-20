@@ -137,6 +137,22 @@
 
       <div class="form-grid">
         <label>
+          <span>Surnom</span>
+          <input id="nickname-input" name="nickname" type="text" maxlength="80">
+        </label>
+        <label>
+          <span>Lieu d’obtention</span>
+          <input id="location-input" name="location" type="text" maxlength="160">
+        </label>
+        <label>
+          <span>Charme chromatique utilisé</span>
+          <select id="shiny-charm-input" name="shinyCharm">
+            <option value="">Non renseigné</option>
+            <option value="yes">Oui</option>
+            <option value="no">Non</option>
+          </select>
+        </label>
+        <label>
           <span>Jeu</span>
           <select id="game-input" name="game"></select>
         </label>
@@ -166,6 +182,10 @@
         <label class="form-grid-full">
           <span>Date d'obtention</span>
           <input id="date-input" name="date" type="date">
+        </label>
+        <label class="form-grid-full">
+          <span>Heure d'obtention</span>
+          <input id="obtained-time-input" name="obtainedTime" type="time">
         </label>
         <label class="form-grid-full">
           <span>Forme obtenue</span>

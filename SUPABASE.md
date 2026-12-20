@@ -15,3 +15,13 @@ Le proprietaire du dex est conserve dans le schema prive Supabase et initialise 
 L'onglet **Profil** permet toujours au proprietaire de modifier son adresse e-mail et son mot de passe, et de reinitialiser le MFA. Le changement d'adresse peut necessiter une confirmation e-mail Supabase. Une reinitialisation MFA supprime le facteur TOTP et deconnecte le compte.
 
 Si ce navigateur contient encore d'anciennes captures locales, l'application proposera de les importer dans la base lorsque celle-ci est vide.
+
+## Importer l'export CSV des captures
+
+Le fichier [`migrations/shiny-csv-import.json`](./migrations/shiny-csv-import.json) contient les captures de l'export CSV converties au format d'import de l'application. Il regroupe les doublons par espèce en conservant la ligne avec le plus de champs renseignés, puis la plus récente en cas d'égalité. Le surnom, le lieu, l'usage du Charme chromatique ainsi que la date et l'heure sont conservés.
+
+1. Exécute de nouveau `supabase/schema.sql` afin d'ajouter les colonnes `nickname`, `location`, `shiny_charm` et `obtained_time`, puis déploie la version à jour du site.
+2. Connecte-toi au compte propriétaire et valide la double authentification.
+3. Exporte d'abord le dex actuel pour en garder une sauvegarde, puis utilise **Importer** et sélectionne `migrations/shiny-csv-import.json`. L'import remplace les entrées en base par celles du fichier.
+
+Les captures et ces métadonnées sont consultables publiquement conformément aux règles actuelles de lecture du dex.

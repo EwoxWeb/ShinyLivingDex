@@ -16,8 +16,17 @@ create table if not exists public.shiny_entries (
   ball text,
   gender text,
   date date,
-  origin text
+  obtained_time time without time zone,
+  origin text,
+  nickname text,
+  location text,
+  shiny_charm boolean
 );
+
+alter table public.shiny_entries add column if not exists nickname text;
+alter table public.shiny_entries add column if not exists location text;
+alter table public.shiny_entries add column if not exists shiny_charm boolean;
+alter table public.shiny_entries add column if not exists obtained_time time without time zone;
 
 drop policy if exists "Players can add their own shiny entries" on public.shiny_entries;
 drop policy if exists "Players can update their own shiny entries" on public.shiny_entries;
@@ -192,8 +201,8 @@ begin
 
   delete from public.shiny_entries;
   insert into public.shiny_entries
-    (pokemon_id, caught, game, method, encounters, ball, gender, date, origin)
-  select pokemon_id, caught, game, method, encounters, ball, gender, date, origin
+    (pokemon_id, caught, game, method, encounters, ball, gender, date, obtained_time, origin, nickname, location, shiny_charm)
+  select pokemon_id, caught, game, method, encounters, ball, gender, date, obtained_time, origin, nickname, location, shiny_charm
   from jsonb_to_recordset(p_entries) as entry(
     pokemon_id text,
     caught boolean,
@@ -203,7 +212,11 @@ begin
     ball text,
     gender text,
     date date,
-    origin text
+    obtained_time time without time zone,
+    origin text,
+    nickname text,
+    location text,
+    shiny_charm boolean
   );
 end;
 $$;

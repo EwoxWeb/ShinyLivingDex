@@ -13,14 +13,18 @@
   ];
   const methods = [
     "Rencontre", "Masuda", "Reset", "Raid", "Expedition Dynamax", "Apparition massive",
-    "SOS", "Safari des Amis", "Peche a la chaine", "Horde", "Navi-Dex", "Poke-Radar"
+    "SOS", "Safari des Amis", "Peche a la chaine", "Horde", "Navi-Dex", "Poke-Radar",
+    "Apparitions massives", "Battle Dex", "Combo Capture", "Expédition Dynamax", "Fuites",
+    "Hordes", "Navi-dex", "Pokéradar", "Pêche à la chaine", "Raids Dynamax", "Rencontres",
+    "Resets", "Safari des amis"
   ];
   const balls = [
-    "", "Poke Ball", "Super Ball", "Hyper Ball", "Master Ball",
+    "", "Poke Ball", "Poké Ball", "Super Ball", "Hyper Ball", "Master Ball",
     "Honor Ball", "Luxe Ball", "Soin Ball", "Filet Ball", "Scuba Ball", "Faiblo Ball",
     "Chrono Ball", "Bis Ball", "Rapide Ball", "Sombre Ball", "Memoire Ball",
     "Safari Ball", "Parc Ball", "Speed Ball", "Niveau Ball", "Appat Ball",
-    "Masse Ball", "Love Ball", "Copain Ball", "Lune Ball", "Reve Ball", "Ultra Ball", "Masse Ball", "Mégamasse Ball", "Gigamasse Ball", "Plume Ball", "Envol Ball", "Propulse Ball"
+    "Masse Ball", "Love Ball", "Copain Ball", "Lune Ball", "Reve Ball", "Ultra Ball", "Masse Ball", "Mégamasse Ball", "Gigamasse Ball", "Plume Ball", "Envol Ball", "Propulse Ball",
+    "Appât Ball", "Mémoire Ball"
   ];
 
   const state = {
@@ -89,6 +93,9 @@
     dialogNumber: document.querySelector("#dialog-number"),
     dialogName: document.querySelector("#dialog-name"),
     dialogImage: document.querySelector("#dialog-image"),
+    nickname: document.querySelector("#nickname-input"),
+    location: document.querySelector("#location-input"),
+    shinyCharm: document.querySelector("#shiny-charm-input"),
     caught: document.querySelector("#caught-input"),
     game: document.querySelector("#game-input"),
     method: document.querySelector("#method-input"),
@@ -96,6 +103,7 @@
     ball: document.querySelector("#ball-input"),
     gender: document.querySelector("#gender-input"),
     date: document.querySelector("#date-input"),
+    obtainedTime: document.querySelector("#obtained-time-input"),
     origin: document.querySelector("#origin-input"),
     deleteEntry: document.querySelector("#delete-entry"),
     saveEntry: document.querySelector("#save-entry"),
@@ -319,7 +327,7 @@
     for (let start = 0; ; start += pageSize) {
       const { data, error } = await state.client
         .from("shiny_entries")
-        .select("pokemon_id,caught,game,method,encounters,ball,gender,date,origin")
+        .select("pokemon_id,caught,game,method,encounters,ball,gender,date,obtained_time,origin,nickname,location,shiny_charm")
         .range(start, start + pageSize - 1);
       if (error) throw error;
       for (const row of data) {
@@ -331,7 +339,13 @@
           ball: row.ball || "",
           gender: row.gender || "",
           date: row.date || "",
-          origin: row.origin || ""
+          obtainedTime: row.obtained_time ? row.obtained_time.slice(0, 5) : "",
+          origin: row.origin || "",
+          nickname: row.nickname || "",
+          location: row.location || "",
+          shinyCharm: row.shiny_charm === null || row.shiny_charm === undefined
+            ? ""
+            : row.shiny_charm ? "yes" : "no"
         };
       }
       if (data.length < pageSize) break;
@@ -975,7 +989,7 @@
     if (state.status === "owned" && !entry.caught) return false;
     if (state.status === "missing" && entry.caught) return false;
     if (!state.search) return true;
-    return [pokemon.name, pokemon.slug, entry.game, entry.method, entry.ball, entry.gender, formatOriginLabel(entry.origin)]
+    return [pokemon.name, pokemon.slug, entry.nickname, entry.location, entry.game, entry.method, entry.ball, entry.gender, formatOriginLabel(entry.origin)]
       .filter(Boolean)
       .some((value) => String(value).toLowerCase().includes(state.search));
   }
@@ -990,9 +1004,11 @@
 
   function renderCard(pokemon) {
     const entry = state.entries[pokemon.id] || {};
+    const nickname = entry.nickname ? `Surnom : ${entry.nickname}` : "";
+    const location = entry.location ? `Lieu : ${entry.location}` : "";
     const originLabel = formatOriginLabel(entry.origin);
     const dateLabel = entry.date ? new Date(entry.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
-    const meta = [entry.game, entry.method, entry.encounters !== "" && entry.encounters !== null && entry.encounters !== undefined ? `${entry.encounters} rencontres` : "", originLabel, dateLabel].filter(Boolean).join(" - ");
+    const meta = [nickname, location, entry.game, entry.method, entry.encounters !== "" && entry.encounters !== null && entry.encounters !== undefined ? `${entry.encounters} rencontres` : "", originLabel, dateLabel].filter(Boolean).join(" - ");
     return `
       <button class="pokemon-card ${entry.caught ? "owned" : ""}" type="button" data-id="${escapeHtml(pokemon.id)}">
         <span class="dex-number">#${String(pokemon.dex).padStart(3, "0")}</span>
@@ -1917,6 +1933,7 @@
     el.ball.value = "";
     el.gender.value = "";
     el.date.value = "";
+    el.obtainedTime.value = "";
     el.date.removeAttribute("value");
     el.origin.disabled = true;
 
@@ -1924,6 +1941,9 @@
     el.dialogName.textContent = pokemon.name;
     el.dialogImage.src = pokemon.image;
     el.dialogImage.alt = pokemon.name;
+    el.nickname.value = entry.nickname || "";
+    el.location.value = entry.location || "";
+    el.shinyCharm.value = entry.shinyCharm || "";
 
     // Remplissage avec les vraies valeurs
     el.caught.checked = Boolean(entry.caught);
@@ -1933,6 +1953,7 @@
     el.ball.value = entry.ball || "";
     el.gender.value = entry.gender || "";
     el.date.value = entry.date || "";
+    el.obtainedTime.value = entry.obtainedTime || "";
 
     const canEdit = canEditCurrentPlayer();
     el.entryMode.textContent = "";
@@ -2065,7 +2086,11 @@
       ball: el.ball.value,
       gender: el.gender.value,
       date: el.date.value,
-      origin: el.origin.disabled ? state.entries[state.current.id]?.origin || "" : el.origin.value
+      obtainedTime: el.obtainedTime.value,
+      origin: el.origin.disabled ? state.entries[state.current.id]?.origin || "" : el.origin.value,
+      nickname: el.nickname.value.trim(),
+      location: el.location.value.trim(),
+      shinyCharm: el.shinyCharm.value
     };
     const shouldDelete = !entry.caught && !hasDetails(entry);
     try {
@@ -2203,6 +2228,9 @@
     if (encounters !== null && (!Number.isInteger(encounters) || encounters < 0)) {
       throw new Error(`Nombre de rencontres invalide pour ${id}.`);
     }
+    if (entry.obtainedTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(entry.obtainedTime)) {
+      throw new Error(`Heure d'obtention invalide pour ${id}.`);
+    }
     return {
       pokemon_id: id,
       caught: Boolean(entry.caught),
@@ -2212,8 +2240,19 @@
       ball: entry.ball || null,
       gender: entry.gender || null,
       date: entry.date || null,
-      origin: entry.origin || null
+      obtained_time: entry.obtainedTime || null,
+      origin: entry.origin || null,
+      nickname: entry.nickname || null,
+      location: entry.location || null,
+      shiny_charm: toShinyCharmBoolean(entry.shinyCharm, id)
     };
+  }
+
+  function toShinyCharmBoolean(value, id) {
+    if (value === "" || value === null || value === undefined) return null;
+    if (value === true || value === "yes") return true;
+    if (value === false || value === "no") return false;
+    throw new Error(`Valeur de Charme chromatique invalide pour ${id}.`);
   }
 
   function fromDatabaseRow(row) {
@@ -2225,13 +2264,20 @@
       ball: row.ball || "",
       gender: row.gender || "",
       date: row.date || "",
-      origin: row.origin || ""
+      obtainedTime: row.obtained_time ? row.obtained_time.slice(0, 5) : "",
+      origin: row.origin || "",
+      nickname: row.nickname || "",
+      location: row.location || "",
+      shinyCharm: row.shiny_charm === null || row.shiny_charm === undefined
+        ? ""
+        : row.shiny_charm ? "yes" : "no"
     };
   }
 
   function hasDetails(entry) {
     return Boolean(entry.game || entry.method || (entry.encounters !== "" && entry.encounters !== null && entry.encounters !== undefined)
-      || entry.ball || entry.gender || entry.date || entry.origin);
+      || entry.ball || entry.gender || entry.date || entry.origin || entry.nickname || entry.location
+      || entry.obtainedTime || entry.shinyCharm !== "" && entry.shinyCharm !== null && entry.shinyCharm !== undefined);
   }
 
   function fillSelect(select, values, emptyLabel) {
